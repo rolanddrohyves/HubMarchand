@@ -10,7 +10,7 @@ class B2bDocumentItem extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['b2b_document_id', 'product_id', 'description', 'quantity', 'unit_price', 'discount_percent', 'line_total'];
+    protected $fillable = ['b2b_document_id', 'product_id', 'description', 'quantity', 'unit_price', 'discount_percent', 'line_total', 'tax_amount'];
 
     public function document(): BelongsTo
     {

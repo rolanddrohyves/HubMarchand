@@ -17,15 +17,49 @@ use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+        $stores = Store::query();
+
+        if (! $user->isSuperAdmin()) {
+            $stores->whereIn('id', $user->assignedStores()->select('stores.id'));
+        }
+
+        $firstMonth = now()->startOfMonth()->subMonths(5);
+        $merchantRegistrations = collect(range(0, 5))
+            ->map(function (int $offset) use ($firstMonth, $stores): array {
+                $month = $firstMonth->copy()->addMonths($offset);
+
+                return [
+                    'label' => $month->locale(app()->getLocale())->translatedFormat('M'),
+                    'count' => (clone $stores)
+                        ->whereBetween('created_at', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
+                        ->count(),
+                ];
+            });
+        $peakRegistrations = max(1, (int) $merchantRegistrations->max('count'));
+        $merchantRegistrations = $merchantRegistrations->map(fn (array $month): array => [
+            ...$month,
+            'height' => $month['count'] === 0
+                ? 5
+                : max(12, (int) round(($month['count'] / $peakRegistrations) * 100)),
+        ]);
+        $recentLogs = PlatformAuditLog::with(['actor', 'store'])->latest();
+
+        if (! $user->isSuperAdmin()) {
+            $recentLogs->whereIn('store_id', $user->assignedStores()->select('stores.id'));
+        }
+
         return view('super-admin.index', [
-            'merchantCount' => Store::count(),
-            'activeMerchantCount' => Store::where('status', 'active')->count(),
-            'suspendedMerchantCount' => Store::where('status', 'suspended')->count(),
+            'merchantCount' => (clone $stores)->count(),
+            'activeMerchantCount' => (clone $stores)->where('status', 'active')->count(),
+            'pendingMerchantCount' => (clone $stores)->where('status', 'pending')->count(),
+            'suspendedMerchantCount' => (clone $stores)->where('status', 'suspended')->count(),
             'planCount' => SubscriptionPlan::where('is_active', true)->count(),
-            'recentMerchants' => Store::with(['user', 'subscriptionPlan'])->latest()->limit(8)->get(),
-            'recentLogs' => PlatformAuditLog::with(['actor', 'store'])->latest()->limit(8)->get(),
+            'merchantRegistrations' => $merchantRegistrations,
+            'recentMerchants' => (clone $stores)->with(['user', 'subscriptionPlan'])->latest()->limit(8)->get(),
+            'recentLogs' => $recentLogs->limit(8)->get(),
         ]);
     }
 

@@ -27,6 +27,8 @@ class StoreFactory extends Factory
             'currency' => 'XOF',
             'timezone' => 'Africa/Dakar',
             'date_format' => 'd/m/Y',
+            'invoice_prefix' => 'INV',
+            'tax_rate' => 18,
         ];
     }
 }

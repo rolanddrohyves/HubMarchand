@@ -40,11 +40,40 @@
             </div>
         @endif
 
-        <form id="team-member-form" method="POST" action="{{ route('settings.team.store') }}">
-            @csrf
-        </form>
+        @php($paymentMethods = old('payment_methods', $store->payment_methods ?: ['mobile_money', 'card', 'cash']))
+        @php($enabledModules = old('enabled_modules', $store->enabled_modules ?? array_keys($modules)))
 
-        <form method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data" class="space-y-6">
+        <section class="mb-6 rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="live-preview-heading">
+            <div class="flex flex-wrap items-start justify-between gap-5">
+                <div class="flex min-w-0 items-center gap-4">
+                    <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                        <img id="live-preview-logo" src="{{ $store->logo_path ? asset('storage/'.$store->logo_path) : '' }}" data-original-src="{{ $store->logo_path ? asset('storage/'.$store->logo_path) : '' }}" alt="Logo de {{ $store->name }}" @class(['hidden' => ! $store->logo_path, 'h-full w-full object-contain' => true])>
+                        <span id="live-preview-logo-placeholder" @class(['hidden' => (bool) $store->logo_path, 'text-xl font-bold text-slate-400' => true])>{{ strtoupper(substr($store->name, 0, 1)) }}</span>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="live-preview-heading" class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Aperçu en direct</p>
+                        <h2 id="live-preview-name" class="mt-1 truncate text-lg font-bold text-slate-900">{{ old('name', $store->name) }}</h2>
+                        <p id="live-preview-email" class="truncate text-sm text-slate-500">{{ old('email', $store->email) }}</p>
+                    </div>
+                </div>
+                <p id="settings-save-state" class="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600" role="status" aria-live="polite">Tous les paramètres sont enregistrés.</p>
+            </div>
+
+            <p id="live-preview-description" class="mt-4 text-sm text-slate-600">{{ old('description', $store->description) ?: 'La description de votre boutique apparaîtra ici.' }}</p>
+            <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-sm">
+                <p><span class="font-medium text-slate-500">Paiements :</span> <span id="live-preview-payments" class="text-slate-800"></span></p>
+                <p><span class="font-medium text-slate-500">Modules :</span> <span id="live-preview-modules" class="text-slate-800"></span></p>
+            </div>
+        </section>
+
+        @foreach ($members as $member)
+            <form id="remove-member-{{ $member->id }}" method="POST" action="{{ route('settings.team.destroy', $member) }}">
+                @csrf
+                @method('DELETE')
+            </form>
+        @endforeach
+
+        <form id="store-settings-form" method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
 
@@ -57,9 +86,12 @@
                         <label for="logo" class="mb-2 block text-sm font-medium text-slate-700">Logo de la boutique</label>
                         <div class="flex flex-wrap items-center gap-4">
                             @if ($store->logo_path)
-                                <img src="{{ asset('storage/'.$store->logo_path) }}" alt="Logo de {{ $store->name }}" class="h-16 w-16 rounded-xl border border-slate-200 object-cover">
+                                <img id="settings-logo-preview" src="{{ asset('storage/'.$store->logo_path) }}" data-original-src="{{ asset('storage/'.$store->logo_path) }}" alt="Logo de {{ $store->name }}" class="h-16 w-16 rounded-xl border border-slate-200 object-cover">
                             @else
-                                <div class="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-400">Logo</div>
+                                <div class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-400">
+                                    <img id="settings-logo-preview" src="" data-original-src="" alt="Logo de {{ $store->name }}" class="hidden h-full w-full object-cover">
+                                    <span id="settings-logo-placeholder">Logo</span>
+                                </div>
                             @endif
                             <input id="logo" name="logo" type="file" accept=".jpg,.jpeg,.png,.webp" class="block w-full max-w-md rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700">
                         </div>
@@ -68,17 +100,17 @@
 
                     <div>
                         <label for="shop_name" class="mb-2 block text-sm font-medium text-slate-700">Nom de la boutique</label>
-                        <input id="name" name="name" type="text" value="{{ old('name', $store->name) }}" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
+                        <input id="shop_name" name="name" type="text" value="{{ old('name', $store->name) }}" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
                     </div>
 
                     <div>
                         <label for="shop_email" class="mb-2 block text-sm font-medium text-slate-700">E-mail professionnel</label>
-                        <input id="email" name="email" type="email" value="{{ old('email', $store->email) }}" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
+                        <input id="shop_email" name="email" type="email" value="{{ old('email', $store->email) }}" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
                     </div>
 
                     <div class="md:col-span-2">
                         <label for="shop_description" class="mb-2 block text-sm font-medium text-slate-700">Description</label>
-                        <textarea id="description" name="description" rows="4" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">{{ old('description', $store->description) }}</textarea>
+                        <textarea id="shop_description" name="description" rows="4" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">{{ old('description', $store->description) }}</textarea>
                     </div>
                 </div>
             </section>
@@ -86,7 +118,6 @@
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-xl font-bold text-slate-900">Modes de paiement acceptés</h2>
                 <p class="mt-1 text-sm text-slate-500">Choisissez les moyens proposés à la caisse.</p>
-                @php($paymentMethods = old('payment_methods', $store->payment_methods ?: ['mobile_money', 'card', 'cash']))
                 <div class="mt-5 grid gap-3 sm:grid-cols-3">
                     @foreach (['mobile_money' => 'Mobile Money', 'card' => 'Carte bancaire', 'cash' => 'Espèces'] as $value => $label)
                         <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-cyan-300">
@@ -100,7 +131,6 @@
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-xl font-bold text-slate-900">Marketplace de modules</h2>
                 <p class="mt-1 text-sm text-slate-500">Activez uniquement les extensions utiles à votre équipe.</p>
-                @php($enabledModules = old('enabled_modules', $store->enabled_modules ?? array_keys($modules)))
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">
                     @foreach ($modules as $key => $module)
                         <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 transition hover:border-cyan-300">
@@ -108,29 +138,6 @@
                             <span><span class="block font-semibold text-slate-800">{{ $module['name'] }}</span><span class="mt-1 block text-sm text-slate-500">{{ $module['description'] }}</span></span>
                         </label>
                     @endforeach
-                </div>
-            </section>
-
-            <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-xl font-bold text-slate-900">Gestion de l’équipe</h2>
-                <p class="mt-1 text-sm text-slate-500">Ajoutez des employés et attribuez leurs responsabilités.</p>
-                <div class="mt-5 space-y-3">
-                    @forelse ($members as $member)
-                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
-                            <div><p class="font-semibold text-slate-800">{{ $member->name }}</p><p class="text-sm text-slate-500">{{ $member->email }} · {{ ['admin' => 'Administrateur', 'manager' => 'Gérant', 'seller' => 'Vendeur'][$member->role] ?? $member->role }}</p></div>
-                            <button type="submit" form="remove-member-{{ $member->id }}" class="text-sm font-semibold text-red-600">Retirer</button>
-                        </div>
-                        <form id="remove-member-{{ $member->id }}" method="POST" action="{{ route('settings.team.destroy', $member) }}">@csrf @method('DELETE')</form>
-                    @empty
-                        <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucun employé ajouté.</p>
-                    @endforelse
-                </div>
-                <div class="mt-6 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2">
-                    <input name="name" form="team-member-form" required placeholder="Nom de l’employé" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                    <input name="email" form="team-member-form" type="email" required placeholder="Email professionnel" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                    <input name="password" form="team-member-form" type="password" required minlength="8" placeholder="Mot de passe temporaire" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                    <select name="role" form="team-member-form" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="admin">Administrateur</option><option value="manager">Gérant</option><option value="seller">Vendeur</option></select>
-                    <button type="submit" form="team-member-form" class="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white sm:col-span-2">Ajouter à l’équipe</button>
                 </div>
             </section>
 
@@ -152,6 +159,29 @@
                     <div class="md:col-span-2">
                         <label for="address" class="mb-2 block text-sm font-medium text-slate-700">Adresse</label>
                         <input id="address" name="address" type="text" value="{{ old('address', $store->address) }}" placeholder="Adresse de la boutique" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
+                    </div>
+                </div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 class="text-xl font-bold text-slate-900">Identification fiscale</h2>
+                <p class="mt-1 text-sm text-slate-500">Configurez l'identifiant fiscal, le préfixe et le taux TVA utilisés sur les documents B2B.</p>
+
+                <div class="mt-6 grid gap-5 md:grid-cols-3">
+                    <div>
+                        <label for="tax_id" class="mb-2 block text-sm font-medium text-slate-700">Identifiant fiscal</label>
+                        <input id="tax_id" name="tax_id" type="text" value="{{ old('tax_id', $store->tax_id) }}" maxlength="100" placeholder="Ex. CI-ABJ-2026-A-12345" class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
+                    </div>
+
+                    <div>
+                        <label for="invoice_prefix" class="mb-2 block text-sm font-medium text-slate-700">Préfixe des factures</label>
+                        <input id="invoice_prefix" name="invoice_prefix" type="text" value="{{ old('invoice_prefix', $store->invoice_prefix ?: 'INV') }}" maxlength="20" pattern="[A-Za-z0-9_-]+" required class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
+                        <p class="mt-2 text-xs text-slate-500">Exemple : INV-2026-000001</p>
+                    </div>
+
+                    <div>
+                        <label for="tax_rate" class="mb-2 block text-sm font-medium text-slate-700">Taux TVA par défaut</label>
+                        <input id="tax_rate" name="tax_rate" type="number" min="0" max="100" value="{{ old('tax_rate', $store->tax_rate ?? 18) }}" required class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
                     </div>
                 </div>
             </section>
@@ -182,8 +212,8 @@
                     <div>
                         <label for="timezone" class="mb-2 block text-sm font-medium text-slate-700">Fuseau horaire</label>
                         <select id="timezone" name="timezone" class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
-                            @foreach (['Africa/Abidjan' => 'Abidjan', 'Africa/Bamako' => 'Bamako', 'Africa/Cotonou' => 'Cotonou', 'Africa/Dakar' => 'Dakar', 'Africa/Lome' => 'Lomé', 'Africa/Niamey' => 'Niamey', 'Africa/Ouagadougou' => 'Ouagadougou'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('timezone', $store->timezone) === $value)>{{ $label }}</option>
+                            @foreach ($timezones as $timezone)
+                                <option value="{{ $timezone }}" @selected(old('timezone', $store->timezone) === $timezone)>{{ $timezone }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -200,11 +230,183 @@
             </section>
 
             <div class="flex justify-end">
-                <button type="submit" class="rounded-xl bg-cyan-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-500">
+                <button id="save-settings" type="submit" class="rounded-xl bg-cyan-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-500">
                     Enregistrer les paramètres
                 </button>
-            </form>
         </div>
+        </form>
+
+        <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-xl font-bold text-slate-900">Gestion de l’équipe</h2>
+            <p class="mt-1 text-sm text-slate-500">Ajoutez des employés et attribuez leurs responsabilités.</p>
+            <div class="mt-5 space-y-3">
+                @forelse ($members as $member)
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
+                        <div><p class="font-semibold text-slate-800">{{ $member->name }}</p><p class="text-sm text-slate-500">{{ $member->email }} · {{ ['admin' => 'Administrateur', 'manager' => 'Gérant', 'seller' => 'Vendeur'][$member->role] ?? $member->role }}</p></div>
+                        <button type="submit" form="remove-member-{{ $member->id }}" class="text-sm font-semibold text-red-600">Retirer</button>
+                    </div>
+                @empty
+                    <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucun employé ajouté.</p>
+                @endforelse
+            </div>
+            <form id="team-member-form" method="POST" action="{{ route('settings.team.store') }}" class="mt-6 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2" data-modal-title="Ajouter un membre à l’équipe" data-modal-trigger="Ajouter un membre" data-modal-key="team-member-create" data-modal-reopen="{{ old('_modal_form') === 'team-member-create' ? 'true' : 'false' }}">
+                @csrf
+                <input type="hidden" name="_modal_form" value="team-member-create">
+                <input name="name" value="{{ old('name') }}" required placeholder="Nom de l’employé" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                <input name="email" value="{{ old('email') }}" type="email" required placeholder="Email professionnel" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                <input name="password" type="password" required minlength="8" placeholder="Mot de passe temporaire" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                <select name="role" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="admin" @selected(old('role', 'admin') === 'admin')>Administrateur</option><option value="manager" @selected(old('role') === 'manager')>Gérant</option><option value="seller" @selected(old('role') === 'seller')>Vendeur</option></select>
+                <button type="submit" class="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white sm:col-span-2">Ajouter à l’équipe</button>
+            </form>
+        </section>
     </main>
+    <script>
+        (() => {
+            const form = document.getElementById('store-settings-form');
+            const saveButton = document.getElementById('save-settings');
+            const saveState = document.getElementById('settings-save-state');
+
+            if (!form || !saveButton || !saveState) {
+                return;
+            }
+
+            const nameInput = form.elements.namedItem('name');
+            const emailInput = form.elements.namedItem('email');
+            const descriptionInput = form.elements.namedItem('description');
+            const logoInput = form.elements.namedItem('logo');
+            const namePreview = document.getElementById('live-preview-name');
+            const emailPreview = document.getElementById('live-preview-email');
+            const descriptionPreview = document.getElementById('live-preview-description');
+            const paymentPreview = document.getElementById('live-preview-payments');
+            const modulePreview = document.getElementById('live-preview-modules');
+            const logoPreviews = [
+                document.getElementById('live-preview-logo'),
+                document.getElementById('settings-logo-preview'),
+            ];
+            const logoPlaceholders = [
+                document.getElementById('live-preview-logo-placeholder'),
+                document.getElementById('settings-logo-placeholder'),
+            ];
+            const paymentLabels = {
+                mobile_money: 'Mobile Money',
+                card: 'Carte bancaire',
+                cash: 'Espèces',
+            };
+            const initialState = getFormState();
+
+            function getFormState() {
+                return JSON.stringify(Array.from(form.elements)
+                    .filter((element) => element.name && !['_token', '_method'].includes(element.name))
+                    .map((element) => [
+                        element.name,
+                        element.type,
+                        element.type === 'checkbox'
+                            ? element.checked
+                            : element.type === 'file'
+                                ? Array.from(element.files, (file) => `${file.name}:${file.size}`)
+                                : element.value,
+                    ]));
+            }
+
+            function updateLogoPreview(source, name) {
+                logoPreviews.forEach((image) => {
+                    if (!image) {
+                        return;
+                    }
+
+                    image.src = source;
+                    image.alt = `Logo de ${name}`;
+                    image.classList.toggle('hidden', !source);
+                });
+
+                logoPlaceholders.forEach((placeholder) => {
+                    if (placeholder) {
+                        placeholder.textContent = name.trim().charAt(0).toLocaleUpperCase() || 'L';
+                        placeholder.classList.toggle('hidden', Boolean(source));
+                    }
+                });
+            }
+
+            function updatePreview() {
+                const storeName = nameInput.value.trim() || 'Nom de la boutique';
+                const description = descriptionInput.value.trim() || 'La description de votre boutique apparaîtra ici.';
+                const selectedPayments = Array.from(form.querySelectorAll('[name="payment_methods[]"]:checked'))
+                    .map((input) => paymentLabels[input.value])
+                    .filter(Boolean);
+                const selectedModules = form.querySelectorAll('[name="enabled_modules[]"]:checked').length;
+
+                namePreview.textContent = storeName;
+                emailPreview.textContent = emailInput.value.trim() || 'Aucun e-mail renseigné';
+                descriptionPreview.textContent = description;
+                paymentPreview.textContent = selectedPayments.join(' · ') || 'Aucun mode sélectionné';
+                modulePreview.textContent = `${selectedModules} module${selectedModules === 1 ? '' : 's'} activé${selectedModules === 1 ? '' : 's'}`;
+
+                logoPreviews.forEach((image) => {
+                    if (image) {
+                        image.alt = `Logo de ${storeName}`;
+                    }
+                });
+                logoPlaceholders.forEach((placeholder) => {
+                    if (placeholder && !logoPreviews.some((image) => image && !image.classList.contains('hidden'))) {
+                        placeholder.textContent = storeName.charAt(0).toLocaleUpperCase();
+                    }
+                });
+            }
+
+            function updateSaveState() {
+                const hasChanges = getFormState() !== initialState;
+
+                saveState.textContent = hasChanges
+                    ? 'Modifications non enregistrées'
+                    : 'Tous les paramètres sont enregistrés.';
+                saveButton.disabled = !hasChanges;
+                saveButton.classList.toggle('cursor-not-allowed', !hasChanges);
+                saveButton.classList.toggle('opacity-50', !hasChanges);
+                saveButton.textContent = hasChanges
+                    ? 'Enregistrer les modifications'
+                    : 'Paramètres enregistrés';
+            }
+
+            form.addEventListener('input', () => {
+                updatePreview();
+                updateSaveState();
+            });
+            form.addEventListener('change', () => {
+                updatePreview();
+                updateSaveState();
+            });
+            form.addEventListener('reset', () => {
+                window.setTimeout(() => {
+                    updatePreview();
+                    updateSaveState();
+                });
+            });
+            form.addEventListener('submit', () => {
+                saveButton.disabled = true;
+                saveButton.textContent = 'Enregistrement…';
+                saveState.textContent = 'Enregistrement des paramètres…';
+            });
+            logoInput.addEventListener('change', () => {
+                const [file] = logoInput.files;
+
+                if (!file) {
+                    updateLogoPreview(logoPreviews[0].dataset.originalSrc, nameInput.value);
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.addEventListener('load', () => {
+                    updateLogoPreview(reader.result, nameInput.value);
+                });
+                reader.addEventListener('error', () => {
+                    saveState.textContent = 'Impossible de prévisualiser ce logo. Vous pouvez tout de même essayer de l’enregistrer.';
+                });
+                reader.readAsDataURL(file);
+            });
+
+            updatePreview();
+            updateSaveState();
+        })();
+    </script>
 </body>
 </html>

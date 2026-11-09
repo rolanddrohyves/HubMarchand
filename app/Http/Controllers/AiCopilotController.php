@@ -14,8 +14,8 @@ class AiCopilotController extends Controller
     public function index(Request $request): View
     {
         $store = $request->user()->currentStore();
-        $products = $store->products()->with('suppliers')->where('is_active', true)->orderBy('name')->get();
-        $recommendations = $this->stockRecommendations($store->id, $products);
+        $products = $store->products()->with(['suppliers', 'components'])->where('is_active', true)->orderBy('name')->get();
+        $recommendations = $this->stockRecommendations($products->reject(fn (Product $product): bool => $product->hasComponentStock()));
         $abandonedOrders = $store->salesOrders()
             ->where('source', 'ecommerce')
             ->where('status', 'pending')
@@ -70,7 +70,14 @@ class AiCopilotController extends Controller
                 : 'Je peux vous renseigner sur la disponibilité, le prix et la livraison. Précisez le nom du produit recherché.');
 
         if (str_contains($question, 'stock') || str_contains($question, 'disponib')) {
-            $matches = $store->products()->where('is_active', true)->where('stock_quantity', '>', 0)->limit(5)->pluck('name');
+            $matches = $store->products()
+                ->with('components')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->filter(fn (Product $product): bool => $product->availableStock() > 0)
+                ->take(5)
+                ->pluck('name');
             $answer = $matches->isEmpty()
                 ? 'Aucun produit n’est actuellement disponible.'
                 : 'Produits disponibles : '.$matches->implode(', ').'.';
@@ -92,7 +99,7 @@ class AiCopilotController extends Controller
      * @param  Collection<int, Product>  $products
      * @return Collection<int, array<string, mixed>>
      */
-    private function stockRecommendations(int $storeId, Collection $products): Collection
+    private function stockRecommendations(Collection $products): Collection
     {
         return $products->map(function (Product $product): ?array {
             $sold = (int) $product->movements()
@@ -100,9 +107,10 @@ class AiCopilotController extends Controller
                 ->where('created_at', '>=', now()->subDays(30))
                 ->sum('quantity');
             $dailyRate = $sold / 30;
-            $daysLeft = $dailyRate > 0 ? (int) floor($product->stock_quantity / $dailyRate) : null;
+            $availableStock = $product->availableStock();
+            $daysLeft = $dailyRate > 0 ? (int) floor($availableStock / $dailyRate) : null;
             $lastSale = $product->movements()->where('type', 'exit')->latest()->value('created_at');
-            $dead = $product->stock_quantity > 0 && (! $lastSale || now()->diffInDays($lastSale) >= 45);
+            $dead = $availableStock > 0 && (! $lastSale || now()->diffInDays($lastSale) >= 45);
 
             if (($daysLeft === null || $daysLeft > 7) && ! $dead) {
                 return null;

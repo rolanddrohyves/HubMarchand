@@ -12,10 +12,46 @@ test('authenticated user can view boutique settings', function () {
 
     $response->assertOk();
     $response->assertSee('Paramètres de la boutique');
+    $response->assertSee($user->currentStore()->name);
     $this->assertDatabaseHas('stores', [
         'user_id' => $user->id,
         'email' => $user->email,
     ]);
+});
+
+test('settings and team member forms stay separate and the add form opens in a modal', function () {
+    $user = User::factory()->create();
+    $member = User::factory()->create([
+        'store_id' => $user->currentStore()->id,
+        'role' => 'seller',
+    ]);
+
+    $response = $this->actingAs($user)->get('/parametres');
+    $document = new DOMDocument;
+    $previousLibxmlSetting = libxml_use_internal_errors(true);
+
+    try {
+        $document->loadHTML($response->getContent());
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousLibxmlSetting);
+    }
+
+    $xpath = new DOMXPath($document);
+    $saveButton = $xpath->query('//*[@id="save-settings"]')->item(0);
+    $taxRateInput = $xpath->query('//input[@name="tax_rate"]')->item(0);
+    $teamMemberForm = $xpath->query('//*[@id="team-member-form"]')->item(0);
+    $removeMemberForm = $xpath->query('//form[@id="remove-member-'.$member->id.'"]')->item(0);
+
+    $this->assertNotNull($saveButton);
+    $this->assertNotNull($taxRateInput);
+    $this->assertNotNull($teamMemberForm);
+    $this->assertNotNull($removeMemberForm);
+    expect($xpath->query('ancestor::form[@id="store-settings-form"]', $saveButton)->length)->toBe(1)
+        ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $taxRateInput)->length)->toBe(1)
+        ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $removeMemberForm)->length)->toBe(0)
+        ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $teamMemberForm)->length)->toBe(0)
+        ->and($teamMemberForm->getAttribute('data-modal-title'))->toBe('Ajouter un membre à l’équipe');
 });
 
 test('maintenance mode blocks merchants but keeps super admin access', function () {
@@ -47,8 +83,11 @@ test('authenticated user can update boutique settings', function () {
         'address' => '1 rue du Commerce',
         'country' => 'SN',
         'currency' => 'XOF',
-        'timezone' => 'Africa/Dakar',
+        'timezone' => 'Pacific/Kiritimati',
         'date_format' => 'd/m/Y',
+        'tax_id' => 'SN-DKR-2026-A-12345',
+        'invoice_prefix' => 'FAC',
+        'tax_rate' => 18,
     ]);
 
     $response->assertRedirect('/parametres');
@@ -57,7 +96,24 @@ test('authenticated user can update boutique settings', function () {
         'user_id' => $user->id,
         'name' => 'Boutique Rolan',
         'website' => 'https://boutique.example.com',
+        'tax_id' => 'SN-DKR-2026-A-12345',
+        'invoice_prefix' => 'FAC',
+        'tax_rate' => 18,
+        'timezone' => 'Pacific/Kiritimati',
     ]);
+});
+
+test('authenticated user cannot configure an invalid timezone', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->put('/parametres', [
+        'name' => 'Boutique Rolan',
+        'email' => $user->email,
+        'country' => 'SN',
+        'currency' => 'XOF',
+        'timezone' => 'Ville/Personnalisee',
+        'date_format' => 'd/m/Y',
+    ])->assertSessionHasErrors('timezone');
 });
 
 test('authenticated user can upload a boutique logo', function () {

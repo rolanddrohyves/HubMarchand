@@ -13,7 +13,7 @@ class B2bDocument extends Model
 
     protected $table = 'b2b_documents';
 
-    protected $fillable = ['store_id', 'customer_id', 'source_document_id', 'number', 'type', 'status', 'issued_at', 'valid_until', 'due_at', 'subtotal', 'discount_amount', 'total_amount', 'paid_amount', 'discount_percent', 'notes'];
+    protected $fillable = ['store_id', 'customer_id', 'source_document_id', 'number', 'type', 'status', 'issued_at', 'fiscal_year', 'fiscal_sequence', 'valid_until', 'due_at', 'subtotal', 'discount_amount', 'tax_base_amount', 'tax_rate', 'tax_amount', 'total_amount', 'paid_amount', 'discount_percent', 'notes'];
 
     protected function casts(): array
     {
@@ -38,6 +38,11 @@ class B2bDocument extends Model
     public function items(): HasMany
     {
         return $this->hasMany(B2bDocumentItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(B2bPayment::class);
     }
 
     public function outstandingAmount(): int

@@ -24,6 +24,9 @@ class Store extends Model
         'logo_path',
         'favicon_path',
         'email',
+        'tax_id',
+        'invoice_prefix',
+        'tax_rate',
         'description',
         'phone',
         'website',
@@ -33,6 +36,7 @@ class Store extends Model
         'country',
         'currency',
         'timezone',
+        'cash_closing_required_from',
         'date_format',
         'payment_methods',
         'enabled_modules',
@@ -59,6 +63,7 @@ class Store extends Model
             'subscription_ends_at' => 'datetime',
             'subscription_expired_notified_at' => 'datetime',
             'free_plan_used_at' => 'datetime',
+            'cash_closing_required_from' => 'date',
         ];
     }
 
@@ -120,6 +125,16 @@ class Store extends Model
     public function b2bDocuments(): HasMany
     {
         return $this->hasMany(B2bDocument::class);
+    }
+
+    public function cashClosings(): HasMany
+    {
+        return $this->hasMany(CashClosing::class);
+    }
+
+    public function salesReturns(): HasMany
+    {
+        return $this->hasMany(SalesReturn::class);
     }
 
     public function shopVisits(): HasMany

@@ -20,15 +20,17 @@
             <div class="mb-4 flex items-center justify-between"><h2 class="text-xl font-bold">Fichier clients</h2><span class="text-sm text-slate-500">{{ $customers->total() }} client(s)</span></div>
             <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="border-b text-xs uppercase text-slate-500"><tr><th class="px-3 py-3">Client</th><th class="px-3 py-3">Segment</th><th class="px-3 py-3">Achats</th><th class="px-3 py-3">Total</th><th class="px-3 py-3">Actions</th></tr></thead><tbody class="divide-y">
                 @forelse ($customers as $customer)
-                    @php($balance = (int) ($customer->credit_total ?? 0) - (int) ($customer->paid_total ?? 0))
-                    <tr><td class="px-3 py-3"><a class="font-semibold text-cyan-700" href="{{ route('customers.show', $customer) }}">{{ $customer->name }}</a><div class="text-xs text-slate-500">{{ $customer->phone ?: $customer->email }}</div></td><td class="px-3 py-3">{{ ucfirst($customer->segment) }}</td><td class="px-3 py-3">{{ $customer->orders_count }}</td><td class="px-3 py-3">{{ number_format($customer->purchases_total ?? 0, 0, ',', ' ') }} F CFA @if($balance > 0)<div class="text-xs font-semibold text-red-600">Dû : {{ number_format($balance, 0, ',', ' ') }}</div>@endif</td><td class="px-3 py-3"><a href="{{ route('customers.show', $customer) }}" class="font-semibold text-cyan-700">Voir</a></td></tr>
+                    @php($balance = max(0, (int) ($customer->credit_total ?? 0) - (int) ($customer->paid_total ?? 0) - (int) ($customer->credit_returns_total ?? 0)))
+                    @php($purchasesTotal = max(0, (int) ($customer->purchases_total ?? 0) - (int) ($customer->returned_total ?? 0)))
+                    <tr><td class="px-3 py-3"><a class="font-semibold text-cyan-700" href="{{ route('customers.show', $customer) }}">{{ $customer->name }}</a><div class="text-xs text-slate-500">{{ $customer->phone ?: $customer->email }}</div></td><td class="px-3 py-3">{{ ucfirst($customer->segment) }}</td><td class="px-3 py-3">{{ $customer->orders_count }}</td><td class="px-3 py-3">{{ number_format($purchasesTotal, 0, ',', ' ') }} F CFA @if($balance > 0)<div class="text-xs font-semibold text-red-600">Dû : {{ number_format($balance, 0, ',', ' ') }}</div>@endif</td><td class="px-3 py-3"><a href="{{ route('customers.show', $customer) }}" class="font-semibold text-cyan-700">Voir</a></td></tr>
                 @empty <tr><td colspan="5" class="px-3 py-8 text-center text-slate-500">Aucun client enregistré.</td></tr>@endforelse
             </tbody></table></div>
             <div class="mt-5">{{ $customers->links() }}</div>
         </section>
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-xl font-bold">Nouveau client</h2>
-            <form method="POST" action="{{ route('customers.store') }}" class="mt-4 space-y-3">@csrf
+            <form method="POST" action="{{ route('customers.store') }}" class="mt-4 space-y-3" data-modal-title="Nouveau client" data-modal-trigger="Ajouter un client" data-modal-key="customer-create" data-modal-reopen="{{ old('_modal_form') === 'customer-create' ? 'true' : 'false' }}">@csrf
+                <input type="hidden" name="_modal_form" value="customer-create">
                 <input name="name" required placeholder="Nom complet ou entreprise" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm">
                 <input name="phone" placeholder="Téléphone" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm">
                 <input name="email" type="email" placeholder="Email" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm">

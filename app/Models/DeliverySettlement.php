@@ -10,7 +10,7 @@ class DeliverySettlement extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['store_id', 'courier_id', 'amount', 'settled_at', 'note'];
+    protected $fillable = ['store_id', 'courier_id', 'amount', 'payment_method', 'settled_at', 'note'];
 
     protected function casts(): array
     {

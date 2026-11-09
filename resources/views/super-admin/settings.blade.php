@@ -2,7 +2,7 @@
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Paramètres système · HubMarchand</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
 <body style="{{ $brandStyles }}" class="min-h-screen bg-slate-100 text-slate-900 antialiased">@include('super-admin.partials.nav')
-<main class="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+<main class="super-admin-main mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
     <header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Administration plateforme</p><h1 class="mt-2 text-3xl font-bold">Paramètres système</h1><p class="mt-2 text-slate-600">Identité, logo, couleurs et contacts de la plateforme.</p></header>
     @if(session('status'))<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif

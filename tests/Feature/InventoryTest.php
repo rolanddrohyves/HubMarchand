@@ -9,19 +9,75 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-test('authenticated user can view inventory dashboard', function () {
+test('authenticated user can view the organized inventory module without aggregate statistics', function () {
     $user = User::factory()->create();
     $store = Store::factory()->create(['user_id' => $user->id]);
-    Product::factory()->create(['store_id' => $store->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    $product->variants()->create([
+        'size' => '42',
+        'color' => 'Noir',
+        'sku' => 'STOCK-VAR-001',
+        'stock_quantity' => 3,
+        'price' => 12000,
+    ]);
 
     $response = $this->actingAs($user)->get('/stocks');
 
-    $response->assertOk();
-    $response->assertSee('Gestion des stocks');
-    $response->assertSee('Catalogue et niveaux de stock');
-    $response->assertSee('Voir');
-    $response->assertSee('Modifier');
-    $response->assertSee('Supprimer');
+    $response->assertOk()
+        ->assertSee('Gestion des stocks')
+        ->assertSee('Catalogue')
+        ->assertSee('Mouvements')
+        ->assertSee('Fournisseurs')
+        ->assertSee('Réapprovisionnements')
+        ->assertSee('Catalogue produits')
+        ->assertSee('<dialog id="add-product-modal"', false)
+        ->assertSee('id="open-add-product-modal"', false)
+        ->assertSee('aria-label="Fiche produit :', false)
+        ->assertSee('data-product-details-target="product-details-'.$product->id.'"', false)
+        ->assertSee('<dialog id="product-details-'.$product->id.'"', false)
+        ->assertSee('data-product-details-close', false)
+        ->assertSee('data-product-details-edit-trigger="open-edit-product-'.$product->id.'"', false)
+        ->assertSee('aria-label="Mouvement de stock :', false)
+        ->assertSee('aria-label="Modifier le produit', false)
+        ->assertSee('aria-label="Supprimer le produit', false)
+        ->assertSee('data-variants-list', false)
+        ->assertSee('data-add-variant', false)
+        ->assertSee('value="STOCK-VAR-001"', false)
+        ->assertDontSee('Produits actifs')
+        ->assertDontSee('Unités en stock')
+        ->assertDontSee('Valeur du stock');
+});
+
+test('inventory sections show only the selected management area', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    Product::factory()->create(['store_id' => $store->id]);
+    Supplier::factory()->create(['store_id' => $store->id]);
+
+    $movements = $this->actingAs($user)->get('/stocks?section=movements');
+    $movements->assertOk()
+        ->assertSee('Journal des mouvements')
+        ->assertDontSee('Catalogue produits')
+        ->assertDontSee('Ajouter un fournisseur');
+
+    $suppliers = $this->actingAs($user)->get('/stocks?section=suppliers');
+    $suppliers->assertOk()
+        ->assertSee('Ajouter un fournisseur')
+        ->assertDontSee('Journal des mouvements')
+        ->assertDontSee('Créer un réapprovisionnement');
+
+    $replenishment = $this->actingAs($user)->get('/stocks?section=replenishment');
+    $replenishment->assertOk()
+        ->assertSee('Créer un réapprovisionnement')
+        ->assertSee('Créer le bon de commande')
+        ->assertDontSee('Catalogue produits');
+});
+
+test('inventory rejects unknown sections', function () {
+    $user = User::factory()->create();
+    Store::factory()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)->get('/stocks?section=unknown')->assertNotFound();
 });
 
 test('user can add a product and initial stock movement', function () {
@@ -102,7 +158,7 @@ test('stock movement updates quantity and prevents negative stock', function () 
         'quantity' => 4,
     ]);
 
-    $response->assertRedirect('/stocks');
+    $response->assertRedirect(route('inventory.index', ['section' => 'movements']));
     expect($product->fresh()->stock_quantity)->toBe(6);
 
     $response = $this->actingAs($user)->post("/stocks/produits/{$product->id}/mouvements", [
@@ -131,14 +187,116 @@ test('user cannot modify another stores product', function () {
 test('user can view and delete their product', function () {
     $user = User::factory()->create();
     $store = Store::factory()->create(['user_id' => $user->id]);
-    $product = Product::factory()->create(['store_id' => $store->id, 'name' => 'Produit détail']);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Produit détail',
+        'barcode' => null,
+        'category' => null,
+        'brand' => null,
+    ]);
 
     $response = $this->actingAs($user)->get("/stocks/produits/{$product->id}");
-    $response->assertOk()->assertSee('Produit détail')->assertSee('Détail de la fiche produit');
+    $response->assertOk()
+        ->assertSee('Produit détail')
+        ->assertSee('Détail de la fiche produit')
+        ->assertDontSee('Non renseigné')
+        ->assertDontSee('Non renseignée')
+        ->assertDontSee('Aucun fournisseur associé')
+        ->assertDontSee('Aucune variante');
 
     $response = $this->actingAs($user)->delete("/stocks/produits/{$product->id}");
     $response->assertRedirect('/stocks');
     $this->assertDatabaseMissing('products', ['id' => $product->id]);
+});
+
+test('product detail exposes its editor in a modal', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create(['store_id' => $store->id, 'name' => 'Produit à modifier']);
+    $product->variants()->create([
+        'size' => 'M',
+        'color' => 'Bleu',
+        'sku' => 'VAR-EDIT-003',
+        'stock_quantity' => 3,
+        'price' => 2500,
+    ]);
+
+    $this->actingAs($user)->get("/stocks/produits/{$product->id}")
+        ->assertOk()
+        ->assertSee('id="open-edit-product-modal"', false)
+        ->assertSee('<dialog id="edit-product-modal"', false)
+        ->assertSee('action="'.route('inventory.products.update', $product).'"', false)
+        ->assertSee('name="_return_to" value="detail"', false)
+        ->assertSee('name="variants_present" value="1"', false)
+        ->assertSee('value="VAR-EDIT-003"', false)
+        ->assertSee('Taille: M')
+        ->assertSee('Couleur: Bleu');
+});
+
+test('user can update a product from its detail modal and return to the detail page', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create(['store_id' => $store->id, 'name' => 'Ancien nom']);
+    $product->variants()->create([
+        'size' => 'S',
+        'color' => 'Rouge',
+        'sku' => 'ANCIEN-VAR',
+        'stock_quantity' => 2,
+        'price' => 5000,
+    ]);
+    $detailUrl = route('inventory.products.show', $product);
+
+    $response = $this->actingAs($user)
+        ->from($detailUrl)
+        ->put(route('inventory.products.update', $product), [
+            '_form' => 'product-detail-edit',
+            '_return_to' => 'detail',
+            'custom_attributes_present' => 1,
+            'name' => 'Nouveau nom depuis la fiche',
+            'sku' => $product->sku,
+            'product_type' => 'fashion',
+            'brand' => 'Atelier',
+            'unit' => 'pièce',
+            'custom_attributes' => [['name' => 'Taille', 'value' => 'M']],
+            'variants_present' => 1,
+            'variants' => [['size' => 'M', 'color' => 'Bleu', 'sku' => 'NOUVELLE-VAR', 'stock_quantity' => 4, 'price' => 7000]],
+            'minimum_stock' => 2,
+            'purchase_price' => 3000,
+            'unit_price' => 6000,
+            'is_active' => 1,
+        ]);
+
+    $response->assertRedirect($detailUrl);
+    expect($product->fresh()->name)->toBe('Nouveau nom depuis la fiche')
+        ->and($product->fresh()->custom_attributes)->toBe([['name' => 'Taille', 'value' => 'M']])
+        ->and($product->fresh()->variants)->toHaveCount(1)
+        ->and($product->fresh()->variants->first()->sku)->toBe('NOUVELLE-VAR');
+});
+
+test('validation errors reopen the product detail editor with submitted values', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    $detailUrl = route('inventory.products.show', $product);
+
+    $this->actingAs($user)
+        ->from($detailUrl)
+        ->put(route('inventory.products.update', $product), [
+            '_form' => 'product-detail-edit',
+            '_return_to' => 'detail',
+            'name' => 'Valeur conservée',
+            'sku' => $product->sku,
+            'minimum_stock' => -1,
+            'purchase_price' => 100,
+            'unit_price' => 200,
+        ])
+        ->assertRedirect($detailUrl)
+        ->assertSessionHasErrors('minimum_stock');
+
+    $this->get($detailUrl)
+        ->assertOk()
+        ->assertSee('data-reopen="true"', false)
+        ->assertSee('value="Valeur conservée"', false);
 });
 
 test('user can modify their product from the catalogue action', function () {
@@ -155,6 +313,8 @@ test('user can modify their product from the catalogue action', function () {
         'purchase_price' => 3000,
         'unit_price' => 6000,
         'is_active' => 1,
+        'variants_present' => 1,
+        'variants' => [['size' => 'L', 'color' => 'Noir', 'sku' => 'CATALOGUE-VAR', 'stock_quantity' => 5, 'price' => 6500]],
     ]);
 
     $response->assertRedirect('/stocks');
@@ -164,6 +324,73 @@ test('user can modify their product from the catalogue action', function () {
         'category' => 'Nouvelle catégorie',
         'unit_price' => 6000,
     ]);
+    expect($product->fresh()->variants)->toHaveCount(1)
+        ->and($product->fresh()->variants->first()->sku)->toBe('CATALOGUE-VAR');
+});
+
+test('variant updates preserve existing rows unless the editor explicitly submits its variant list', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    $product->variants()->create([
+        'size' => 'M',
+        'color' => 'Vert',
+        'sku' => 'VAR-PRESERVE',
+        'stock_quantity' => 2,
+        'price' => 4500,
+    ]);
+    $updateData = [
+        'name' => $product->name,
+        'sku' => $product->sku,
+        'minimum_stock' => $product->minimum_stock,
+        'purchase_price' => $product->purchase_price,
+        'unit_price' => $product->unit_price,
+    ];
+
+    $this->actingAs($user)->put(route('inventory.products.update', $product), $updateData)
+        ->assertRedirect('/stocks');
+    expect($product->fresh()->variants)->toHaveCount(1);
+
+    $this->actingAs($user)->put(route('inventory.products.update', $product), [
+        ...$updateData,
+        'variants_present' => 1,
+    ])->assertRedirect('/stocks');
+    expect($product->fresh()->variants)->toBeEmpty();
+});
+
+test('user can switch between standalone stock and a component-tracked kit', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $component = Product::factory()->create(['store_id' => $store->id, 'stock_quantity' => 12]);
+    $product = Product::factory()->create(['store_id' => $store->id, 'stock_quantity' => 4]);
+
+    $this->actingAs($user)->put("/stocks/produits/{$product->id}", [
+        'name' => $product->name,
+        'sku' => $product->sku,
+        'product_type' => 'bundle',
+        'bundle_mode' => 'components',
+        'unit' => 'kit',
+        'components' => [['product_id' => $component->id, 'quantity' => 3]],
+        'minimum_stock' => 1,
+        'purchase_price' => 0,
+        'unit_price' => 5000,
+    ])->assertRedirect('/stocks');
+
+    expect($product->fresh()->availableStock())->toBe(4);
+
+    $this->actingAs($user)->put("/stocks/produits/{$product->id}", [
+        'name' => $product->name,
+        'sku' => $product->sku,
+        'product_type' => 'standard',
+        'unit' => 'pièce',
+        'stock_quantity' => 7,
+        'minimum_stock' => 1,
+        'purchase_price' => 1000,
+        'unit_price' => 5000,
+    ])->assertRedirect('/stocks');
+
+    expect($product->fresh()->stock_quantity)->toBe(7)
+        ->and($product->fresh()->components()->count())->toBe(0);
 });
 
 test('user cannot delete another stores product', function () {
@@ -205,6 +432,102 @@ test('user can add a product with catalog details and variants', function () {
     Storage::disk('public')->assertExists($product->image_path);
 });
 
+test('user can add product-specific details and a component-tracked kit', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $shirt = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'T-shirt bleu',
+        'stock_quantity' => 13,
+        'product_type' => 'fashion',
+        'brand' => 'Atelier Dakar',
+        'unit' => 'pièce',
+        'custom_attributes' => [
+            ['name' => 'Taille', 'value' => 'M'],
+            ['name' => 'Couleur', 'value' => 'Bleu'],
+        ],
+    ]);
+    $jeans = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Jean noir',
+        'stock_quantity' => 5,
+    ]);
+
+    $this->actingAs($user)->post('/stocks/produits', [
+        'name' => 'Tenue complète',
+        'sku' => 'TENUE-001',
+        'product_type' => 'bundle',
+        'bundle_mode' => 'components',
+        'unit' => 'ensemble',
+        'stock_quantity' => '',
+        'minimum_stock' => 1,
+        'purchase_price' => 0,
+        'unit_price' => 18000,
+        'components' => [
+            ['product_id' => $shirt->id, 'quantity' => 2],
+            ['product_id' => $jeans->id, 'quantity' => 1],
+        ],
+    ])->assertRedirect('/stocks');
+
+    $kit = Product::query()->where('sku', 'TENUE-001')->with('components')->firstOrFail();
+    expect($shirt->fresh()->brand)->toBe('Atelier Dakar')
+        ->and($shirt->fresh()->custom_attributes)->toBe([
+            ['name' => 'Taille', 'value' => 'M'],
+            ['name' => 'Couleur', 'value' => 'Bleu'],
+        ])
+        ->and($kit->stock_quantity)->toBe(0)
+        ->and($kit->availableStock())->toBe(5)
+        ->and($kit->components)->toHaveCount(2);
+});
+
+test('kit composition rejects nested products and products from another store', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $otherStore = Store::factory()->create();
+    $foreignProduct = Product::factory()->create(['store_id' => $otherStore->id]);
+
+    $response = $this->actingAs($user)->from('/stocks')->post('/stocks/produits', [
+        'name' => 'Kit invalide',
+        'sku' => 'KIT-INVALID',
+        'product_type' => 'bundle',
+        'bundle_mode' => 'components',
+        'unit' => 'kit',
+        'minimum_stock' => 0,
+        'purchase_price' => 0,
+        'unit_price' => 1000,
+        'components' => [['product_id' => $foreignProduct->id, 'quantity' => 1]],
+    ]);
+
+    $response->assertSessionHasErrors('components.0.product_id');
+    $this->assertDatabaseMissing('products', ['store_id' => $store->id, 'sku' => 'KIT-INVALID']);
+});
+
+test('low stock filter uses calculated kit availability', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $lowComponent = Product::factory()->create(['store_id' => $store->id, 'stock_quantity' => 8]);
+    $availableComponent = Product::factory()->create(['store_id' => $store->id, 'stock_quantity' => 9]);
+    $lowKit = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Kit sous seuil',
+        'product_type' => 'bundle',
+        'minimum_stock' => 2,
+    ]);
+    $availableKit = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Kit disponible',
+        'product_type' => 'bundle',
+        'minimum_stock' => 2,
+    ]);
+    $lowKit->components()->attach($lowComponent->id, ['quantity' => 3]);
+    $availableKit->components()->attach($availableComponent->id, ['quantity' => 3]);
+
+    $this->actingAs($user)->get('/stocks?stock=low')
+        ->assertOk()
+        ->assertSee('Kit sous seuil')
+        ->assertDontSee('Kit disponible');
+});
+
 test('user receives an error when adding a product with an oversized image', function () {
     $user = User::factory()->create();
     Store::factory()->create(['user_id' => $user->id]);
@@ -213,6 +536,7 @@ test('user receives an error when adding a product with an oversized image', fun
         ->from('/stocks')
         ->followingRedirects()
         ->post('/stocks/produits', [
+            '_form' => 'product-create',
             'name' => 'Polo marchand',
             'sku' => 'POLO-002',
             'stock_quantity' => 10,
@@ -223,7 +547,8 @@ test('user receives an error when adding a product with an oversized image', fun
         ]);
 
     $response->assertOk()
-        ->assertSee('La taille de l’image ne doit pas dépasser 2 Mo.');
+        ->assertSee('La taille de l’image ne doit pas dépasser 2 Mo.')
+        ->assertSee('data-reopen="true"', false);
     $this->assertDatabaseMissing('products', ['sku' => 'POLO-002']);
 });
 
@@ -239,7 +564,7 @@ test('user can add a supplier and create a purchase order', function () {
         'phone' => '+221770000000',
     ]);
 
-    $response->assertRedirect('/stocks');
+    $response->assertRedirect(route('inventory.index', ['section' => 'suppliers']));
     $supplier = Supplier::query()->where('name', 'Grossiste Dakar')->firstOrFail();
 
     $response = $this->actingAs($user)->post('/stocks/bons-de-commande', [
@@ -250,7 +575,7 @@ test('user can add a supplier and create a purchase order', function () {
         'expected_at' => now()->addDays(5)->toDateString(),
     ]);
 
-    $response->assertRedirect('/stocks');
+    $response->assertRedirect(route('inventory.index', ['section' => 'replenishment']));
     $this->assertDatabaseHas('purchase_orders', [
         'store_id' => $store->id,
         'supplier_id' => $supplier->id,
@@ -259,8 +584,8 @@ test('user can add a supplier and create a purchase order', function () {
     ]);
     expect($product->fresh()->suppliers->pluck('id')->all())->toContain($supplier->id);
 
-    $catalogue = $this->actingAs($user)->get('/stocks');
-    $catalogue->assertSee('Grossiste Dakar');
+    $supplierSection = $this->actingAs($user)->get('/stocks?section=suppliers');
+    $supplierSection->assertSee('Grossiste Dakar');
 });
 
 test('receiving a purchase order updates stock and records movements', function () {
@@ -278,7 +603,7 @@ test('receiving a purchase order updates stock and records movements', function 
 
     $response = $this->actingAs($user)->post("/stocks/bons-de-commande/{$order->id}/receptionner");
 
-    $response->assertRedirect('/stocks');
+    $response->assertRedirect(route('inventory.index', ['section' => 'replenishment']));
     expect($product->fresh()->stock_quantity)->toBe(10);
     expect($product->fresh()->purchase_price)->toBe(4200);
     expect($order->fresh()->status)->toBe('received');

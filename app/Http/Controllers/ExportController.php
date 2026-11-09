@@ -73,10 +73,29 @@ class ExportController extends Controller
 
         $store = $request->user()->currentStore();
         $data = match ($resource) {
-            'products' => $store->products()->latest()->get()->map(fn (Product $product): array => [$product->name, $product->sku, $product->category, $product->stock_quantity, $product->unit_price])->prepend(['Produit', 'SKU', 'Catégorie', 'Stock', 'Prix'])->all(),
+            'products' => $store->products()->with('components')->latest()->get()->map(fn (Product $product): array => [$product->name, $product->sku, $product->category, $product->availableStock(), $product->unit_price])->prepend(['Produit', 'SKU', 'Catégorie', 'Stock', 'Prix'])->all(),
             'customers' => $store->customers()->latest()->get()->map(fn (Customer $customer): array => [$customer->name, $customer->email, $customer->phone, $customer->segment])->prepend(['Client', 'Email', 'Téléphone', 'Segment'])->all(),
-            'orders' => $store->salesOrders()->latest('ordered_at')->get()->map(fn (SalesOrder $order): array => [$order->reference, $order->customer_name, $order->source, $order->status, $order->total_amount, $order->ordered_at?->format('d/m/Y H:i')])->prepend(['Référence', 'Client', 'Source', 'Statut', 'Montant', 'Date'])->all(),
-            'billing' => $store->b2bDocuments()->with('customer')->latest('issued_at')->get()->map(fn (B2bDocument $document): array => [$document->number, $document->customer?->name, $document->type, $document->status, $document->total_amount, $document->issued_at?->format('d/m/Y')])->prepend(['Numéro', 'Client', 'Type', 'Statut', 'Montant', 'Date'])->all(),
+            'orders' => $store->salesOrders()
+                ->withSum('returns as cash_refunds', 'cash_refund_amount')
+                ->withSum('returns as customer_credits', 'credit_issued_amount')
+                ->latest('ordered_at')
+                ->get()
+                ->map(fn (SalesOrder $order): array => [
+                    $order->reference,
+                    $order->customer_name,
+                    $order->source,
+                    $order->status,
+                    $order->total_amount,
+                    $order->returned_amount,
+                    $order->status === 'cancelled' ? 0 : max(0, $order->total_amount - $order->returned_amount),
+                    $order->outstandingAmount(),
+                    (int) $order->cash_refunds,
+                    (int) $order->customer_credits,
+                    $order->ordered_at?->format('d/m/Y H:i'),
+                ])
+                ->prepend(['Référence', 'Client', 'Source', 'Statut', 'Montant initial', 'Montant retourné', 'Montant net', 'Solde dû', 'Remboursements espèces', 'Avoirs émis', 'Date'])
+                ->all(),
+            'billing' => $store->b2bDocuments()->with('customer')->latest('issued_at')->get()->map(fn (B2bDocument $document): array => [$document->number, $document->customer?->name, $document->type, $document->status, $document->tax_base_amount, $document->tax_rate, $document->tax_amount, $document->total_amount, $document->paid_amount, $document->issued_at?->format('d/m/Y')])->prepend(['Numéro', 'Client', 'Type', 'Statut', 'Base HT', 'TVA %', 'TVA', 'Total TTC', 'Payé', 'Date'])->all(),
             'delivery' => $store->salesOrders()->whereNotNull('fulfillment_status')->latest('ordered_at')->get()->map(fn (SalesOrder $order): array => [$order->reference, $order->customer_name, $order->fulfillment_status, $order->delivery_person, $order->total_amount])->prepend(['Référence', 'Client', 'Statut livraison', 'Livreur', 'Montant'])->all(),
             default => abort(404),
         };

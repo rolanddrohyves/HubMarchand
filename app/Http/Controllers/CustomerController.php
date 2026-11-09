@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Store;
+use App\Services\CashClosingSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CustomerController extends Controller
@@ -17,6 +21,8 @@ class CustomerController extends Controller
             ->withSum(['orders as purchases_total' => fn ($query) => $query->where('status', '!=', 'cancelled')], 'total_amount')
             ->withSum(['orders as credit_total' => fn ($query) => $query->where('payment_method', 'credit')->where('status', '!=', 'cancelled')], 'total_amount')
             ->withSum(['orders as paid_total' => fn ($query) => $query->where('payment_method', 'credit')->where('status', '!=', 'cancelled')], 'paid_amount')
+            ->withSum(['orders as returned_total' => fn ($query) => $query->where('status', '!=', 'cancelled')], 'returned_amount')
+            ->withSum(['orders as credit_returns_total' => fn ($query) => $query->where('payment_method', 'credit')->where('status', '!=', 'cancelled')], 'returned_amount')
             ->withCount('orders')
             ->latest()
             ->paginate(15)
@@ -25,7 +31,7 @@ class CustomerController extends Controller
             ->with('customer')
             ->where('payment_method', 'credit')
             ->where('status', '!=', 'cancelled')
-            ->whereColumn('paid_amount', '<', 'total_amount')
+            ->whereRaw('paid_amount + returned_amount < total_amount')
             ->latest('due_at')
             ->get();
 
@@ -56,36 +62,53 @@ class CustomerController extends Controller
 
     public function show(Request $request, Customer $customer): View
     {
-        abort_unless($customer->store_id === $this->boutique($request)->id, 404);
+        $store = $this->boutique($request);
+        abort_unless($customer->store_id === $store->id, 404);
         $customer->load([
             'orders' => fn ($query) => $query->with('items.product')->latest('ordered_at'),
             'creditPayments' => fn ($query) => $query->latest('paid_at'),
             'reminders' => fn ($query) => $query->latest('reminded_at'),
+            'credits' => fn ($query) => $query->latest('issued_at'),
         ]);
+        $paymentMethods = $store->payment_methods ?: ['cash', 'mobile_money', 'card'];
+        $today = now($store->timezone ?: config('app.timezone'))->toDateString();
 
-        return view('customers.show', compact('customer'));
+        return view('customers.show', compact('customer', 'paymentMethods', 'today'));
     }
 
-    public function payment(Request $request, Customer $customer): RedirectResponse
+    public function payment(Request $request, Customer $customer, CashClosingSchedule $cashClosingSchedule): RedirectResponse
     {
         abort_unless($customer->store_id === $this->boutique($request)->id, 404);
+        $store = $this->boutique($request);
+        $request->merge(['payment_method' => $request->input('payment_method', 'cash')]);
         $validated = $request->validate([
             'sales_order_id' => ['required', Rule::exists('sales_orders', 'id')->where('customer_id', $customer->id)->where('store_id', $customer->store_id)],
             'amount' => ['required', 'integer', 'min:1'],
-            'paid_at' => ['required', 'date'],
+            'payment_method' => ['required', Rule::in($store->payment_methods ?: ['cash', 'mobile_money', 'card'])],
+            'paid_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$cashClosingSchedule->now($store)->toDateString()],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
-        $order = $customer->orders()->findOrFail($validated['sales_order_id']);
-        if ($validated['amount'] > $order->outstandingAmount()) {
-            return back()->withErrors(['amount' => 'Le remboursement dépasse le solde de cette dette.']);
-        }
-        $customer->creditPayments()->create($validated + ['sales_order_id' => $order->id]);
-        $order->increment('paid_amount', $validated['amount']);
-        if ($order->fresh()->paid_amount >= $order->total_amount) {
-            $order->update(['status' => 'paid']);
-        }
+        DB::transaction(function () use ($customer, $store, $validated, $cashClosingSchedule): void {
+            $lockedStore = Store::query()->lockForUpdate()->findOrFail($store->id);
+            $cashClosingSchedule->assertCanRecord($lockedStore, $validated['paid_at']);
+            $order = $customer->orders()
+                ->where('store_id', $lockedStore->id)
+                ->lockForUpdate()
+                ->findOrFail($validated['sales_order_id']);
+            if ($validated['amount'] > $order->outstandingAmount()) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Le paiement dépasse le solde de cette dette.',
+                ]);
+            }
 
-        return back()->with('status', 'Remboursement enregistré.');
+            $customer->creditPayments()->create($validated + ['sales_order_id' => $order->id]);
+            $order->increment('paid_amount', $validated['amount']);
+            if ($order->fresh()->outstandingAmount() === 0) {
+                $order->update(['status' => 'paid']);
+            }
+        });
+
+        return back()->with('status', 'Règlement enregistré.');
     }
 
     public function remind(Request $request, Customer $customer): RedirectResponse

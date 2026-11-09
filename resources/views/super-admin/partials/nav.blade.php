@@ -1,18 +1,113 @@
-<nav class="border-b border-slate-800 bg-slate-950 text-white">
-    <div class="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto px-4 py-4 sm:px-6 lg:px-8">
-        <a href="{{ route('super-admin.index') }}" class="flex shrink-0 items-center gap-2 text-sm font-black uppercase tracking-[0.16em]">
-            @if($systemSettings->logo_path)<img src="{{ asset('storage/'.$systemSettings->logo_path) }}" class="h-8 w-8 rounded object-contain" alt="{{ $systemSettings->name }}">@endif
-            <span>{{ $systemSettings->name }} <span class="text-slate-500">Admin</span></span>
-        </a>
-        <div class="flex gap-1 text-sm">
-            @foreach ([['super-admin.index', 'Vue d’ensemble'], ['super-admin.merchants', 'Marchands'], ['super-admin.plans', 'Forfaits'], ['super-admin.logs', 'Journal de sécurité']] as [$route, $label])
-                <a href="{{ route($route) }}" @class(['shrink-0 rounded-lg px-3 py-2 font-semibold', 'bg-white/10 text-cyan-300' => request()->routeIs($route), 'text-slate-300 hover:bg-white/10' => ! request()->routeIs($route)])>{{ $label }}</a>
+@php
+    $isSuperAdmin = auth()->user()->isSuperAdmin();
+    $navigationItems = [
+        ['route' => 'super-admin.index', 'pattern' => 'super-admin.index', 'label' => 'Vue d’ensemble', 'icon' => 'dashboard'],
+        ['route' => 'super-admin.merchants', 'pattern' => 'super-admin.merchants*', 'label' => 'Marchands', 'icon' => 'merchants'],
+        ['route' => 'super-admin.plans', 'pattern' => 'super-admin.plans*', 'label' => 'Forfaits', 'icon' => 'plans'],
+        ['route' => 'super-admin.logs', 'pattern' => 'super-admin.logs', 'label' => 'Journal de sécurité', 'icon' => 'logs'],
+    ];
+
+    if ($isSuperAdmin) {
+        $navigationItems[] = ['route' => 'super-admin.settings', 'pattern' => 'super-admin.settings*', 'label' => 'Paramètres système', 'icon' => 'settings'];
+        $navigationItems[] = ['route' => 'super-admin.admins', 'pattern' => 'super-admin.admins*', 'label' => 'Administrateurs', 'icon' => 'admins'];
+    }
+@endphp
+
+<aside class="super-admin-sidebar fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-slate-800 bg-slate-950 text-white lg:flex" data-system-brand data-brand-primary="{{ $systemSettings->primary_color }}" data-brand-secondary="{{ $systemSettings->secondary_color }}" data-brand-accent="{{ $systemSettings->accent_color }}">
+    <a href="{{ route('super-admin.index') }}" class="flex min-h-20 items-center gap-3 border-b border-white/10 px-6">
+        @if ($systemSettings->logo_path)
+            <img src="{{ asset('storage/'.$systemSettings->logo_path) }}" class="h-10 w-10 rounded-xl bg-white object-contain p-1" alt="{{ $systemSettings->name }}">
+        @else
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500 text-lg font-black text-white">H</span>
+        @endif
+        <span class="min-w-0">
+            <span class="block truncate text-sm font-black uppercase tracking-[0.12em]">{{ $systemSettings->name }}</span>
+            <span class="mt-0.5 block text-xs font-medium text-slate-400">Administration plateforme</span>
+        </span>
+    </a>
+
+    <nav class="flex-1 overflow-y-auto px-3 py-6" aria-label="Administration">
+        <p class="px-3 pb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Espace de gestion</p>
+        <div class="grid gap-1">
+            @foreach ($navigationItems as $item)
+                @php($active = request()->routeIs($item['pattern']))
+                <a href="{{ route($item['route']) }}" @class([
+                    'flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition',
+                    'bg-white/10 text-cyan-200 shadow-sm' => $active,
+                    'text-slate-300 hover:bg-white/5 hover:text-white' => ! $active,
+                ]) @if ($active) aria-current="page" @endif>
+                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        @switch($item['icon'])
+                            @case('dashboard')
+                                <rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>
+                                @break
+                            @case('merchants')
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+                                @break
+                            @case('plans')
+                                <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>
+                                @break
+                            @case('logs')
+                                <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>
+                                @break
+                            @case('settings')
+                                <circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.7Z"/>
+                                @break
+                            @case('admins')
+                                <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M19 8v6m3-3h-6"/>
+                                @break
+                        @endswitch
+                    </svg>
+                    <span>{{ $item['label'] }}</span>
+                    @if ($active)
+                        <span class="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true"></span>
+                    @endif
+                </a>
             @endforeach
-            @if(auth()->user()->isSuperAdmin())
-                <a href="{{ route('super-admin.settings') }}" @class(['shrink-0 rounded-lg px-3 py-2 font-semibold', 'bg-white/10 text-cyan-300' => request()->routeIs('super-admin.settings'), 'text-slate-300 hover:bg-white/10' => ! request()->routeIs('super-admin.settings')])>Paramètres</a>
-                <a href="{{ route('super-admin.admins') }}" @class(['shrink-0 rounded-lg px-3 py-2 font-semibold', 'bg-white/10 text-cyan-300' => request()->routeIs('super-admin.admins'), 'text-slate-300 hover:bg-white/10' => ! request()->routeIs('super-admin.admins')])>Administrateurs</a>
-            @endif
         </div>
-        <a href="{{ route('logout') }}" class="ml-auto shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-white/10">Déconnexion</a>
+    </nav>
+
+    <div class="border-t border-white/10 p-4">
+        <div class="flex items-center gap-3 rounded-xl bg-white/5 p-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 text-sm font-bold text-cyan-200">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-white">{{ auth()->user()->name }}</span>
+                <span class="block truncate text-xs text-slate-400">{{ $isSuperAdmin ? 'Super administrateur' : 'Administrateur délégué' }}</span>
+            </span>
+        </div>
+        <a href="{{ route('logout') }}" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-400/10 hover:text-rose-200">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+            Déconnexion
+        </a>
+    </div>
+</aside>
+
+<nav class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950 text-white lg:hidden" aria-label="Administration mobile">
+    <div class="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
+        <a href="{{ route('super-admin.index') }}" class="flex min-w-0 items-center gap-2">
+            @if ($systemSettings->logo_path)
+                <img src="{{ asset('storage/'.$systemSettings->logo_path) }}" class="h-9 w-9 rounded-lg bg-white object-contain p-1" alt="{{ $systemSettings->name }}">
+            @endif
+            <span class="truncate text-sm font-black uppercase tracking-[0.1em]">{{ $systemSettings->name }} <span class="text-slate-400">Admin</span></span>
+        </a>
+        <details class="relative">
+            <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 [&::-webkit-details-marker]:hidden">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                Menu
+            </summary>
+            <div class="absolute right-0 top-full z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-700 bg-slate-950 p-2 shadow-xl">
+                <div class="grid gap-1">
+                    @foreach ($navigationItems as $item)
+                        @php($active = request()->routeIs($item['pattern']))
+                        <a href="{{ route($item['route']) }}" @class([
+                            'rounded-xl px-3 py-2.5 text-sm font-semibold',
+                            'bg-white/10 text-cyan-200' => $active,
+                            'text-slate-200 hover:bg-white/5 hover:text-white' => ! $active,
+                        ]) @if ($active) aria-current="page" @endif>{{ $item['label'] }}</a>
+                    @endforeach
+                    <a href="{{ route('logout') }}" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/10">Déconnexion</a>
+                </div>
+            </div>
+        </details>
     </div>
 </nav>

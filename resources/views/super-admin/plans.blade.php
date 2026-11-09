@@ -3,7 +3,7 @@
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Forfaits · Super Admin</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">@include('super-admin.partials.nav')
 @php($availableModules = ['stock' => 'Stocks', 'pos' => 'Caisse', 'analytics' => 'Analytique', 'shop' => 'E-commerce', 'crm' => 'Clients & B2B', 'delivery' => 'Livraisons', 'invoice' => 'Facturation B2B', 'copilot' => 'Copilot IA'])
-<main class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Monétisation</p><h1 class="mt-2 text-3xl font-bold">Forfaits et abonnements</h1><div class="mt-4">@include('partials.export-actions', ['resource' => 'plans'])</div></header>
+<main class="super-admin-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Monétisation</p><h1 class="mt-2 text-3xl font-bold">Forfaits et abonnements</h1><div class="mt-4">@include('partials.export-actions', ['resource' => 'plans'])</div></header>
 @if(session('status'))<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>@endif
 @if(session('error'))<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>@endif
 <div class="grid gap-6 lg:grid-cols-[380px_1fr]">

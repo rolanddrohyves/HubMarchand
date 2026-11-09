@@ -10,7 +10,7 @@ class CreditPayment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['sales_order_id', 'customer_id', 'amount', 'paid_at', 'note'];
+    protected $fillable = ['sales_order_id', 'customer_id', 'amount', 'payment_method', 'paid_at', 'note'];
 
     protected function casts(): array
     {

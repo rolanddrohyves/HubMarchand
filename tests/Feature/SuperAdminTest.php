@@ -12,6 +12,80 @@ test('only super admins can access the platform panel', function () {
     $this->actingAs($user)->get('/super-admin')->assertForbidden();
 });
 
+test('super admin dashboard displays live merchant totals and registration history', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    Store::factory()->create(['status' => 'active']);
+    Store::factory()->create(['status' => 'pending']);
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.index'))
+        ->assertSee('Nouvelles boutiques')
+        ->assertViewHas('merchantCount', 2)
+        ->assertViewHas('activeMerchantCount', 1)
+        ->assertViewHas('pendingMerchantCount', 1)
+        ->assertViewHas('merchantRegistrations', fn ($registrations) => $registrations->count() === 6
+            && $registrations->last()['count'] === 2);
+});
+
+test('delegated platform admin sees dashboard data only for assigned merchants', function () {
+    $admin = User::factory()->create(['is_platform_admin' => true]);
+    $assignedStore = Store::factory()->create(['name' => 'Boutique autorisée', 'status' => 'active']);
+    $otherStore = Store::factory()->create(['name' => 'Boutique confidentielle', 'status' => 'active']);
+    $admin->assignedStores()->attach($assignedStore);
+
+    PlatformAuditLog::create([
+        'actor_id' => $admin->id,
+        'store_id' => $assignedStore->id,
+        'action' => 'merchant.updated',
+        'description' => 'Action autorisée',
+    ]);
+    PlatformAuditLog::create([
+        'actor_id' => $admin->id,
+        'store_id' => $otherStore->id,
+        'action' => 'merchant.updated',
+        'description' => 'Action confidentielle',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.index'))
+        ->assertSee('Boutique autorisée')
+        ->assertSee('Action autorisée')
+        ->assertDontSee('Boutique confidentielle')
+        ->assertDontSee('Action confidentielle')
+        ->assertViewHas('merchantCount', 1)
+        ->assertViewHas('merchantRegistrations', fn ($registrations) => $registrations->last()['count'] === 1);
+});
+
+test('super admin branding changes are saved and applied to the platform interface', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+
+    $this->actingAs($admin)
+        ->put(route('super-admin.settings.update'), [
+            'name' => 'HubMarchand Pro',
+            'primary_color' => '#123456',
+            'secondary_color' => '#654321',
+            'accent_color' => '#abcdef',
+            'support_email' => 'support@example.com',
+            'support_phone' => '+221 77 000 00 00',
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('system_settings', [
+        'name' => 'HubMarchand Pro',
+        'primary_color' => '#123456',
+        'secondary_color' => '#654321',
+        'accent_color' => '#abcdef',
+        'support_email' => 'support@example.com',
+        'support_phone' => '+221 77 000 00 00',
+    ]);
+
+    $this->get(route('super-admin.index'))
+        ->assertSee('HubMarchand Pro')
+        ->assertSee('data-brand-primary="#123456"', false)
+        ->assertSee('data-brand-secondary="#654321"', false)
+        ->assertSee('data-brand-accent="#abcdef"', false);
+});
+
 test('super admin is redirected to the platform panel from the merchant home', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
 

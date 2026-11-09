@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -16,10 +17,11 @@ class SettingsController extends Controller
     {
         $store = request()->user()->currentStore();
 
-        $members = $store->members()->whereKey('!=', request()->user()->id)->latest()->get();
+        $members = $store->members()->where('id', '<>', request()->user()->id)->latest()->get();
         $modules = $this->modules();
+        $timezones = DateTimeZone::listIdentifiers(DateTimeZone::ALL);
 
-        return view('Settings.config', compact('store', 'members', 'modules'));
+        return view('Settings.config', compact('store', 'members', 'modules', 'timezones'));
     }
 
     public function update(Request $request): RedirectResponse
@@ -29,18 +31,23 @@ class SettingsController extends Controller
             'enabled_modules' => $request->has('enabled_modules')
                 ? $request->input('enabled_modules')
                 : [],
+            'invoice_prefix' => $request->input('invoice_prefix', 'INV'),
+            'tax_rate' => $request->input('tax_rate', 18),
         ]);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'email' => ['required', 'email', 'max:255'],
+            'tax_id' => ['nullable', 'string', 'max:100'],
+            'invoice_prefix' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'tax_rate' => ['required', 'integer', 'between:0,100'],
             'description' => ['nullable', 'string', 'max:2000'],
             'phone' => ['nullable', 'string', 'max:30'],
             'website' => ['nullable', 'url', 'max:255'],
             'address' => ['nullable', 'string', 'max:255'],
             'country' => ['required', 'in:BJ,BF,CI,GW,ML,NE,SN,TG'],
             'currency' => ['required', 'in:XOF'],
-            'timezone' => ['required', 'in:Africa/Abidjan,Africa/Bamako,Africa/Cotonou,Africa/Dakar,Africa/Lome,Africa/Niamey,Africa/Ouagadougou'],
+            'timezone' => ['required', 'timezone:all'],
             'date_format' => ['required', 'in:d/m/Y,m/d/Y,Y-m-d'],
             'payment_methods' => ['required', 'array', 'min:1'],
             'payment_methods.*' => ['required', 'in:mobile_money,card,cash'],

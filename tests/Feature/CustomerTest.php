@@ -60,6 +60,43 @@ test('credit sale requires a customer and payment cannot exceed outstanding bala
     ]);
     $payment->assertSessionHasErrors('amount');
     expect($order->fresh()->paid_amount)->toBe(0);
+
+    $this->actingAs($user)->post("/clients/{$customer->id}/paiements", [
+        'sales_order_id' => $order->id,
+        'amount' => 1,
+        'paid_at' => today()->addDay()->toDateString(),
+    ])->assertSessionHasErrors('paid_at');
+
+    expect($order->fresh()->paid_amount)->toBe(0);
+});
+
+test('returned credit sales reduce customer debt and the final balance payment closes the order', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $customer = Customer::factory()->create(['store_id' => $store->id]);
+    $order = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'customer_id' => $customer->id,
+        'payment_method' => 'credit',
+        'status' => 'pending',
+        'total_amount' => 20000,
+        'paid_amount' => 5000,
+        'returned_amount' => 10000,
+    ]);
+
+    $this->actingAs($user)->get('/clients')
+        ->assertOk()
+        ->assertSee('Dû : 5 000');
+
+    $this->actingAs($user)->post("/clients/{$customer->id}/paiements", [
+        'sales_order_id' => $order->id,
+        'amount' => 5000,
+        'paid_at' => today()->toDateString(),
+    ])->assertRedirect();
+
+    expect($order->fresh()->status)->toBe('paid')
+        ->and($order->fresh()->outstandingAmount())->toBe(0)
+        ->and($order->fresh()->paid_amount)->toBe(10000);
 });
 
 test('customer details cannot be opened across stores', function () {

@@ -3,8 +3,9 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 
-class ArrayExport implements FromArray
+class ArrayExport implements FromArray, WithStrictNullComparison
 {
     /**
      * @param  array<int, array<int, mixed>>  $rows

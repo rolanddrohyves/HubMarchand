@@ -19,6 +19,11 @@ class Product extends Model
         'name',
         'sku',
         'category',
+        'product_type',
+        'brand',
+        'description',
+        'unit',
+        'custom_attributes',
         'web_collection',
         'stock_quantity',
         'minimum_stock',
@@ -35,6 +40,7 @@ class Product extends Model
         return [
             'is_active' => 'boolean',
             'is_published' => 'boolean',
+            'custom_attributes' => 'array',
         ];
     }
 
@@ -53,6 +59,48 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class);
     }
 
+    public function components(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'product_components', 'bundle_product_id', 'component_product_id')
+            ->withPivot('quantity')
+            ->withTimestamps();
+    }
+
+    public function bundles(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'product_components', 'component_product_id', 'bundle_product_id')
+            ->withPivot('quantity')
+            ->withTimestamps();
+    }
+
+    public function availableStock(): int
+    {
+        if ($this->product_type !== 'bundle') {
+            return (int) $this->stock_quantity;
+        }
+
+        $this->loadMissing('components');
+
+        if ($this->components->isEmpty()) {
+            return (int) $this->stock_quantity;
+        }
+
+        return $this->components
+            ->map(fn (self $component): int => intdiv((int) $component->stock_quantity, max(1, (int) $component->pivot->quantity)))
+            ->min() ?? 0;
+    }
+
+    public function hasComponentStock(): bool
+    {
+        if ($this->product_type !== 'bundle') {
+            return false;
+        }
+
+        return $this->relationLoaded('components')
+            ? $this->components->isNotEmpty()
+            : $this->components()->exists();
+    }
+
     public function suppliers(): BelongsToMany
     {
         return $this->belongsToMany(Supplier::class)->withTimestamps();
@@ -65,6 +113,6 @@ class Product extends Model
 
     public function isLowStock(): bool
     {
-        return $this->stock_quantity <= $this->minimum_stock;
+        return $this->availableStock() <= $this->minimum_stock;
     }
 }

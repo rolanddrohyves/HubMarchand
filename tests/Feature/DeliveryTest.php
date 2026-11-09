@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Courier;
+use App\Models\DeliverySettlement;
 use App\Models\SalesOrder;
 use App\Models\Store;
 use App\Models\User;
@@ -34,4 +35,42 @@ test('courier and delivery zone are isolated to the current store', function () 
     ]);
 
     $response->assertSessionHasErrors('courier_id');
+});
+
+test('courier settlements record the payment method and receipt date', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $courier = Courier::create(['store_id' => $store->id, 'name' => 'Awa Livraison']);
+
+    $this->actingAs($user)->post('/livraisons/rapprochements', [
+        'courier_id' => $courier->id,
+        'amount' => 18500,
+        'payment_method' => 'mobile_money',
+        'settled_at' => today()->addDay()->toDateString(),
+    ])->assertSessionHasErrors('settled_at');
+
+    $this->actingAs($user)->post('/livraisons/rapprochements', [
+        'courier_id' => $courier->id,
+        'amount' => 18500,
+        'payment_method' => 'mobile_money',
+        'settled_at' => today()->toDateString(),
+        'note' => 'Versement du jour',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('delivery_settlements', [
+        'store_id' => $store->id,
+        'courier_id' => $courier->id,
+        'amount' => 18500,
+        'payment_method' => 'mobile_money',
+        'note' => 'Versement du jour',
+    ]);
+    expect(DeliverySettlement::query()->where('store_id', $store->id)->firstOrFail()->settled_at->toDateString())
+        ->toBe(today()->toDateString());
+
+    expect(DeliverySettlement::query()->where('store_id', $store->id)->sum('amount'))->toBe(18500);
+    $this->actingAs($user)->get('/livraisons')
+        ->assertOk()
+        ->assertSee('Derniers versements livreurs')
+        ->assertSee('Mobile Money')
+        ->assertSee('Versement du jour');
 });

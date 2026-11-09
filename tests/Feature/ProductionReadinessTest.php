@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\SystemSetting;
+use App\Models\User;
 
 test('health endpoint reports application availability', function () {
     $this->getJson('/health')
@@ -13,7 +14,7 @@ test('payment providers are disabled by default', function () {
         ->and(config('payments.default'))->toBe('manual');
 });
 
-test('configured brand colors are exposed as safe css variables', function () {
+test('configured brand colors are exposed to login and authenticated layouts', function () {
     SystemSetting::current()->update([
         'primary_color' => '#123456',
         'secondary_color' => '#654321',
@@ -25,4 +26,17 @@ test('configured brand colors are exposed as safe css variables', function () {
         ->assertSee('--brand-primary: #123456;', false)
         ->assertSee('--brand-secondary: #654321;', false)
         ->assertSee('--brand-accent: #abcdef;', false);
+
+    $merchant = User::factory()->create();
+
+    $this->actingAs($merchant)
+        ->get('/parametres')
+        ->assertSee('data-brand-primary="#123456"', false)
+        ->assertSee('data-brand-secondary="#654321"', false)
+        ->assertSee('data-brand-accent="#abcdef"', false);
+
+    $this->get('/accueil')
+        ->assertSee('data-brand-primary="#123456"', false)
+        ->assertSee('data-brand-secondary="#654321"', false)
+        ->assertSee('data-brand-accent="#abcdef"', false);
 });
