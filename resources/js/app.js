@@ -14,6 +14,116 @@ if (systemBrand instanceof HTMLElement) {
     }
 }
 
+const productImageMaximumBytes = 800 * 1024;
+const productImageMaximumDimension = 1600;
+
+async function optimizeProductImage(file) {
+    const bitmap = await createImageBitmap(file);
+
+    try {
+        const canvas = document.createElement('canvas');
+        let maximumDimension = Math.min(productImageMaximumDimension, Math.max(bitmap.width, bitmap.height));
+
+        do {
+            const scale = maximumDimension / Math.max(bitmap.width, bitmap.height);
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+            const context = canvas.getContext('2d');
+
+            if (!context) {
+                throw new Error('A canvas context could not be created.');
+            }
+
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+            const blob = await new Promise((resolve, reject) => {
+                canvas.toBlob((result) => {
+                    if (result) {
+                        resolve(result);
+                        return;
+                    }
+
+                    reject(new Error('The image could not be converted to WebP.'));
+                }, 'image/webp', 0.8);
+            });
+
+            if (blob.size <= productImageMaximumBytes) {
+                const filename = file.name.replace(/\.[^.]+$/, '') || 'product-image';
+
+                return new File([blob], `${filename}.webp`, {
+                    type: 'image/webp',
+                    lastModified: file.lastModified,
+                });
+            }
+
+            maximumDimension = Math.floor(maximumDimension * 0.8);
+        } while (maximumDimension >= 160);
+
+        throw new Error('The optimized image remains above the upload limit.');
+    } finally {
+        bitmap.close();
+    }
+}
+
+document.querySelectorAll('[data-product-image-input]').forEach((input) => {
+    let selectionId = 0;
+    const status = input.closest('label')?.querySelector('[data-image-upload-status]');
+
+    input.addEventListener('change', async () => {
+        const currentSelectionId = ++selectionId;
+        const image = input.files?.[0];
+
+        input.setCustomValidity('');
+
+        if (!image || image.size <= productImageMaximumBytes) {
+            if (status) {
+                status.textContent = '';
+            }
+
+            return;
+        }
+
+        input.setCustomValidity('La photo est en cours de préparation.');
+
+        if (status) {
+            status.textContent = 'Optimisation de la photo en cours…';
+        }
+
+        try {
+            const optimizedImage = await optimizeProductImage(image);
+
+            if (currentSelectionId !== selectionId) {
+                return;
+            }
+
+            const transfer = new DataTransfer();
+            transfer.items.add(optimizedImage);
+            input.files = transfer.files;
+            input.setCustomValidity('');
+
+            if (status) {
+                status.textContent = 'Photo optimisée et prête à être envoyée.';
+            }
+        } catch (error) {
+            if (currentSelectionId !== selectionId) {
+                return;
+            }
+
+            const message = 'Impossible d’optimiser cette photo. Choisissez un autre fichier JPG, PNG ou WebP.';
+
+            input.value = '';
+            input.setCustomValidity(message);
+
+            if (status) {
+                status.textContent = message;
+            }
+
+            console.error('Unable to optimize the selected product image.', error);
+        }
+    });
+});
+
 document.querySelectorAll('form[data-modal-title]').forEach((form, index) => {
     const dialog = document.createElement('dialog');
     const dialogId = form.dataset.modalId || `${form.id || 'merchant-form'}-dialog-${index}`;

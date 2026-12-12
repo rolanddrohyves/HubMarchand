@@ -336,6 +336,24 @@ class SuperAdminController extends Controller
     {
         $this->authorizeStore($request, $store);
         DB::transaction(function () use ($request, $store): void {
+            // Clear restrictOnDelete references before cascading the store and owner.
+            $store->purchaseOrders()->delete();
+            $store->cashClosings()->delete();
+            $store->salesReturns()->delete();
+            DB::table('customer_credit_redemptions')
+                ->whereIn('customer_credit_id', DB::table('customer_credits')->where('store_id', $store->id)->select('id'))
+                ->delete();
+            DB::table('customer_credits')->where('store_id', $store->id)->delete();
+            $productIds = $store->products()->select('id');
+            DB::table('product_components')
+                ->where(fn ($query) => $query
+                    ->whereIn('bundle_product_id', $productIds)
+                    ->orWhereIn('component_product_id', $productIds))
+                ->delete();
+            DB::table('b2b_payments')
+                ->whereIn('b2b_document_id', $store->b2bDocuments()->select('id'))
+                ->delete();
+
             PlatformAuditLog::create([
                 'actor_id' => $request->user()->id,
                 'store_id' => $store->id,

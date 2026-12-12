@@ -1,8 +1,20 @@
 <?php
 
+use App\Models\B2bDocument;
+use App\Models\B2bPayment;
+use App\Models\CashClosing;
+use App\Models\Customer;
+use App\Models\CustomerCredit;
+use App\Models\CustomerCreditRedemption;
 use App\Models\PlatformAuditLog;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
+use App\Models\SalesReturn;
 use App\Models\Store;
 use App\Models\SubscriptionPlan;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\SubscriptionExpiredNotification;
 
@@ -258,6 +270,58 @@ test('super admins can delete a merchant account and its store', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
     $merchant = User::factory()->create();
     $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $supplier = Supplier::factory()->create(['store_id' => $store->id]);
+    PurchaseOrder::factory()->create([
+        'store_id' => $store->id,
+        'supplier_id' => $supplier->id,
+        'user_id' => $merchant->id,
+    ]);
+    CashClosing::factory()->create([
+        'store_id' => $store->id,
+        'closed_by' => $merchant->id,
+    ]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    $bundle = Product::factory()->create([
+        'store_id' => $store->id,
+        'product_type' => 'bundle',
+    ]);
+    $bundle->components()->attach($product, ['quantity' => 1]);
+    $order = SalesOrder::factory()->create(['store_id' => $store->id]);
+    SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $product->id,
+    ]);
+    SalesReturn::factory()->create([
+        'store_id' => $store->id,
+        'sales_order_id' => $order->id,
+        'processed_by' => $merchant->id,
+    ]);
+    $customer = Customer::factory()->create(['store_id' => $store->id]);
+    $credit = CustomerCredit::factory()->create([
+        'store_id' => $store->id,
+        'customer_id' => $customer->id,
+    ]);
+    CustomerCreditRedemption::factory()->create([
+        'customer_credit_id' => $credit->id,
+        'sales_order_id' => $order->id,
+    ]);
+    $invoice = B2bDocument::query()->create([
+        'store_id' => $store->id,
+        'customer_id' => $customer->id,
+        'number' => 'INV-DELETE-001',
+        'type' => 'invoice',
+        'status' => 'partially_paid',
+        'issued_at' => today()->toDateString(),
+        'total_amount' => 1000,
+        'paid_amount' => 500,
+    ]);
+    B2bPayment::query()->create([
+        'b2b_document_id' => $invoice->id,
+        'recorded_by' => $merchant->id,
+        'amount' => 500,
+        'payment_method' => 'cash',
+        'paid_at' => today()->toDateString(),
+    ]);
 
     $this->actingAs($admin)
         ->delete(route('super-admin.merchants.destroy', $store))
