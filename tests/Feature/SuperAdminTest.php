@@ -117,7 +117,7 @@ test('super admins can suspend a merchant and the action is audited', function (
     expect(PlatformAuditLog::query()->where('store_id', $store->id)->where('action', 'merchant.suspended')->exists())->toBeTrue();
 });
 
-test('super admins can activate a pending merchant', function () {
+test('super admins cannot activate a pending merchant before approving a subscription', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
     $merchant = User::factory()->create([
         'email' => 'pending@example.com',
@@ -131,20 +131,14 @@ test('super admins can activate a pending merchant', function () {
     $this->actingAs($admin)
         ->put(route('super-admin.merchants.toggle', $store))
         ->assertRedirect()
-        ->assertSessionHas('status', 'Boutique réactivée.');
+        ->assertSessionHas('error', 'Validez d’abord une demande d’abonnement ou attribuez un forfait avec une échéance valide.');
 
-    expect($store->fresh()->status)->toBe('active');
-
-    auth()->logout();
-    $this->post('/login', [
-        'email' => $merchant->email,
-        'password' => 'secret123',
-    ])->assertRedirect('/accueil');
+    expect($store->fresh()->status)->toBe('pending')
+        ->and($store->fresh()->subscription_plan_id)->toBeNull();
 });
 
-test('super admins can create a merchant with a subscription plan', function () {
+test('super admins create a merchant without requesting a trial', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
-    $plan = SubscriptionPlan::create(['name' => 'Premium', 'monthly_price' => 15000, 'is_active' => true]);
 
     $this->actingAs($admin)
         ->post(route('super-admin.merchants.store'), [
@@ -152,14 +146,36 @@ test('super admins can create a merchant with a subscription plan', function () 
             'email' => 'marchand@example.com',
             'password' => 'password123',
             'store_name' => 'Boutique Premium',
-            'plan_id' => $plan->id,
         ])
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Compte marchand créé. Le marchand pourra demander l’essai depuis son espace.');
 
     $merchant = User::where('email', 'marchand@example.com')->firstOrFail();
     expect($merchant->is_super_admin)->toBeFalse();
-    expect($merchant->store->subscription_plan_id)->toBe($plan->id);
-    expect($merchant->store->status)->toBe('pending');
+    expect($merchant->store->subscription_plan_id)->toBeNull()
+        ->and($merchant->store->status)->toBe('pending');
+    expect($merchant->store->subscriptionRequests()->exists())->toBeFalse();
+});
+
+test('super admins can assign a plan to a merchant without a current plan', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    $store = Store::factory()->create(['status' => 'pending', 'subscription_plan_id' => null]);
+    $plan = SubscriptionPlan::where('name', 'Pro')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.merchants'))
+        ->assertOk()
+        ->assertSee('Attribuer un forfait')
+        ->assertSee('name="plan_id"', false);
+
+    $this->actingAs($admin)
+        ->put(route('super-admin.merchants.plan', $store), ['plan_id' => $plan->id])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Forfait du marchand mis à jour.');
+
+    expect($store->fresh()->subscription_plan_id)->toBe($plan->id)
+        ->and($store->fresh()->status)->toBe('active')
+        ->and($store->fresh()->subscription_ends_at)->not->toBeNull();
 });
 
 test('super admins can view and edit a merchant', function () {
@@ -178,6 +194,64 @@ test('super admins can view and edit a merchant', function () {
 
     expect($store->fresh()->name)->toBe('Boutique Modifiée')
         ->and($merchant->fresh()->name)->toBe('Marchand Modifié');
+});
+
+test('delegated platform admins can edit merchant profiles but cannot change subscriptions', function () {
+    $admin = User::factory()->create(['is_platform_admin' => true]);
+    $merchant = User::factory()->create(['name' => 'Marchand Original']);
+    $plan = SubscriptionPlan::create([
+        'name' => 'Essentiel',
+        'monthly_price' => 5000,
+        'annual_price' => 50000,
+        'is_renewable' => true,
+    ]);
+    $store = Store::factory()->create([
+        'user_id' => $merchant->id,
+        'name' => 'Boutique Original',
+        'subscription_plan_id' => $plan->id,
+        'subscription_started_at' => now()->subMonth(),
+        'subscription_ends_at' => now()->addMonth(),
+        'status' => 'active',
+    ]);
+    $admin->assignedStores()->attach($store);
+    $otherPlan = SubscriptionPlan::create([
+        'name' => 'Pro',
+        'monthly_price' => 20000,
+        'annual_price' => 200000,
+        'is_renewable' => true,
+    ]);
+    $subscriptionEnd = $store->subscription_ends_at->toDateTimeString();
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.merchants.edit', $store))
+        ->assertOk()
+        ->assertDontSee('name="plan_id"', false)
+        ->assertSee('Seul le super administrateur peut gérer les abonnements.');
+
+    $this->put(route('super-admin.merchants.plan', $store), ['plan_id' => $otherPlan->id])
+        ->assertForbidden();
+
+    $this->put(route('super-admin.merchants.toggle', $store))
+        ->assertForbidden();
+
+    $this->put(route('super-admin.merchants.update', $store), [
+        'name' => 'Marchand Modifié',
+        'email' => $merchant->email,
+        'store_name' => 'Boutique Modifiée',
+        'plan_id' => $otherPlan->id,
+    ])->assertForbidden();
+
+    $this->put(route('super-admin.merchants.update', $store), [
+        'name' => 'Marchand Modifié',
+        'email' => $merchant->email,
+        'store_name' => 'Boutique Modifiée',
+    ])->assertRedirect();
+
+    expect($merchant->fresh()->name)->toBe('Marchand Modifié')
+        ->and($store->fresh()->name)->toBe('Boutique Modifiée')
+        ->and($store->fresh()->subscription_plan_id)->toBe($plan->id)
+        ->and($store->fresh()->subscription_ends_at->toDateTimeString())->toBe($subscriptionEnd)
+        ->and($store->fresh()->status)->toBe('active');
 });
 
 test('super admins can delete a merchant account and its store', function () {
@@ -213,7 +287,7 @@ test('super admins can create a plan with monthly annual and manual payment opti
 
     $this->actingAs($admin)
         ->post(route('super-admin.plans.store'), [
-            'name' => 'Essentiel',
+            'name' => 'Essentiel personnalisé',
             'monthly_price' => 3000,
             'annual_price' => 30000,
             'product_limit' => 50,
@@ -221,7 +295,7 @@ test('super admins can create a plan with monthly annual and manual payment opti
         ])
         ->assertRedirect();
 
-    $plan = SubscriptionPlan::where('name', 'Essentiel')->firstOrFail();
+    $plan = SubscriptionPlan::where('name', 'Essentiel personnalisé')->firstOrFail();
     expect($plan->monthly_price)->toBe(3000)
         ->and($plan->annual_price)->toBe(30000)
         ->and($plan->product_limit)->toBe(50)
@@ -303,7 +377,7 @@ test('an inactive subscription blocks merchant access', function () {
     $plan = SubscriptionPlan::create(['name' => 'Suspendu', 'monthly_price' => 10000, 'is_active' => false]);
     Store::factory()->create(['user_id' => $user->id, 'subscription_plan_id' => $plan->id]);
 
-    $this->actingAs($user)->get(route('accueil'))->assertForbidden();
+    $this->actingAs($user)->get(route('accueil'))->assertRedirect(route('subscription.index'));
 });
 
 test('expired subscriptions are suspended and notify the merchant', function () {
@@ -330,7 +404,7 @@ test('an expired merchant is suspended immediately on the next protected request
         'status' => 'active',
     ]);
 
-    $this->actingAs($merchant)->get(route('accueil'))->assertForbidden();
+    $this->actingAs($merchant)->get(route('accueil'))->assertRedirect(route('subscription.index'));
 
     expect($store->fresh()->status)->toBe('suspended');
     Notification::assertSentTo($merchant, SubscriptionExpiredNotification::class);

@@ -18,6 +18,9 @@ class Store extends Model
         'subscription_plan_id',
         'subscription_started_at',
         'subscription_ends_at',
+        'subscription_billing_cycle',
+        'trial_ends_at',
+        'trial_used_at',
         'subscription_expired_notified_at',
         'free_plan_used_at',
         'suspended_at',
@@ -61,6 +64,8 @@ class Store extends Model
             'suspended_at' => 'datetime',
             'subscription_started_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
+            'trial_ends_at' => 'datetime',
+            'trial_used_at' => 'datetime',
             'subscription_expired_notified_at' => 'datetime',
             'free_plan_used_at' => 'datetime',
             'cash_closing_required_from' => 'date',
@@ -145,6 +150,21 @@ class Store extends Model
     public function subscriptionPlan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class);
+    }
+
+    public function subscriptionRequests(): HasMany
+    {
+        return $this->hasMany(SubscriptionRequest::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(StoreMessage::class);
+    }
+
+    public function activeProductCount(): int
+    {
+        return $this->products()->where('is_active', true)->count();
     }
 
     public function hasActiveSubscription(): bool

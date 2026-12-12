@@ -13,11 +13,15 @@ use App\Http\Controllers\EcommerceController;
 use App\Http\Controllers\EcommerceCustomerController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\MerchantMessageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SalesReturnController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\SuperAdminMessageController;
+use App\Http\Controllers\SuperAdminSubscriptionController;
 use App\Http\Middleware\RequireCashClosing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +59,11 @@ Route::get('/health', function () {
 })->name('health');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/abonnement', [SubscriptionController::class, 'index'])->name('subscription.index');
+    Route::post('/abonnement/demandes', [SubscriptionController::class, 'store'])->name('subscription.requests.store');
+    Route::get('/messagerie', [MerchantMessageController::class, 'index'])->name('merchant-messages.index');
+    Route::post('/messagerie', [MerchantMessageController::class, 'store'])->name('merchant-messages.store');
+
     Route::middleware('super-admin')->prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/', [SuperAdminController::class, 'index'])->name('index');
         Route::get('/marchands', [SuperAdminController::class, 'merchants'])->name('merchants');
@@ -65,6 +74,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/marchands/{store}', [SuperAdminController::class, 'destroyMerchant'])->name('merchants.destroy');
         Route::put('/marchands/{store}/statut', [SuperAdminController::class, 'toggleMerchant'])->name('merchants.toggle');
         Route::put('/marchands/{store}/forfait', [SuperAdminController::class, 'assignPlan'])->name('merchants.plan');
+        Route::get('/abonnements', [SuperAdminSubscriptionController::class, 'index'])->name('subscriptions');
+        Route::put('/abonnements/demandes/{subscriptionRequest}/approuver', [SuperAdminSubscriptionController::class, 'approve'])->name('subscriptions.approve');
+        Route::put('/abonnements/demandes/{subscriptionRequest}/refuser', [SuperAdminSubscriptionController::class, 'reject'])->name('subscriptions.reject');
+        Route::get('/messages', [SuperAdminMessageController::class, 'index'])->name('messages');
+        Route::get('/messages/{store}', [SuperAdminMessageController::class, 'show'])->name('messages.show');
+        Route::post('/messages/{store}', [SuperAdminMessageController::class, 'store'])->name('messages.store');
         Route::get('/forfaits', [SuperAdminController::class, 'plans'])->name('plans');
         Route::post('/forfaits', [SuperAdminController::class, 'storePlan'])->name('plans.store');
         Route::put('/forfaits/{plan}', [SuperAdminController::class, 'updatePlan'])->name('plans.update');

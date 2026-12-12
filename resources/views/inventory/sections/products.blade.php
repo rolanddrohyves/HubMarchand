@@ -1,7 +1,18 @@
-<div class="mb-5 flex justify-end">
-    <button type="button" id="open-add-product-modal" class="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-100">
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-slate-600">
+        Produits actifs : <span class="font-semibold text-slate-900">{{ $activeProductCount }}</span>
+        @if ($productLimit !== null)
+            sur {{ $productLimit }}. Les produits inactifs et leurs données sont conservés.
+        @else
+            · limite illimitée
+        @endif
+    </p>
+    @if ($productLimit !== null && $activeProductCount >= $productLimit)
+        <a href="{{ route('subscription.index') }}" class="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-800 hover:bg-cyan-100">Voir les forfaits supérieurs</a>
+    @endif
+    <button type="button" id="open-add-product-modal" @disabled($productLimit !== null && $activeProductCount >= $productLimit) class="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-100 disabled:cursor-not-allowed disabled:bg-slate-400">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
-        Ajouter un produit
+        {{ $productLimit !== null && $activeProductCount >= $productLimit ? 'Limite atteinte' : 'Ajouter un produit' }}
     </button>
 </div>
 

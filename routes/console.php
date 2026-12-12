@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('subscriptions:expire')
     ->hourly()
     ->withoutOverlapping();
+
+Schedule::command('subscriptions:remind')
+    ->dailyAt('09:00')
+    ->withoutOverlapping();

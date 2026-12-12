@@ -26,6 +26,8 @@ class InventoryController extends Controller
 
         $sectionData = match ($section) {
             'products' => [
+                'activeProductCount' => $store->activeProductCount(),
+                'productLimit' => $store->subscriptionPlan?->product_limit,
                 'products' => $store->products()
                     ->with(['suppliers', 'components', 'variants'])
                     ->when($request->filled('edit_product'), fn ($query) => $query->where('products.id', $request->integer('edit_product')))
@@ -139,9 +141,9 @@ class InventoryController extends Controller
         $this->validateBundleConfiguration($validated, $store);
 
         $productLimit = $store->subscriptionPlan?->product_limit;
-        if ($productLimit !== null && $store->products()->count() >= $productLimit) {
+        if ($productLimit !== null && $store->activeProductCount() >= $productLimit) {
             return back()
-                ->withErrors(['product' => 'La limite de produits de votre forfait est atteinte.'])
+                ->withErrors(['product' => 'La limite de produits actifs de votre forfait est atteinte. Désactivez un produit existant ou demandez un forfait supérieur.'])
                 ->withInput();
         }
 
@@ -226,6 +228,18 @@ class InventoryController extends Controller
             '_return_to' => ['sometimes', Rule::in(['detail'])],
         ]);
         $this->validateBundleConfiguration($validated, $product->store, $product);
+
+        $productLimit = $product->store->subscriptionPlan?->product_limit;
+        if (
+            $request->boolean('is_active')
+            && ! $product->is_active
+            && $productLimit !== null
+            && $product->store->activeProductCount() >= $productLimit
+        ) {
+            return back()
+                ->withErrors(['product' => 'La limite de produits actifs de votre forfait est atteinte. Désactivez un produit existant ou demandez un forfait supérieur.'])
+                ->withInput();
+        }
 
         if ($request->hasFile('image')) {
             if ($product->image_path) {

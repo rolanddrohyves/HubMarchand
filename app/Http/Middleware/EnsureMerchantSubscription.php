@@ -23,7 +23,11 @@ class EnsureMerchantSubscription
             $store->user?->notify(new SubscriptionExpiredNotification($store));
         }
 
-        abort_unless($store?->hasActiveSubscription(), 403, 'Votre boutique ne dispose pas d’un abonnement actif.');
+        if (! $store?->hasActiveSubscription()) {
+            return redirect()
+                ->route('subscription.index')
+                ->with('error', 'Votre boutique ne dispose pas d’un abonnement actif. Demandez ou renouvelez un forfait pour retrouver l’accès.');
+        }
 
         return $next($request);
     }

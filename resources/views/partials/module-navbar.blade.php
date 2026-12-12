@@ -10,6 +10,8 @@
         ['label' => 'Facturation', 'route' => 'billing.index', 'pattern' => 'billing.*', 'module' => 'invoice', 'icon' => 'invoice'],
         ['label' => 'E-commerce', 'route' => 'ecommerce.index', 'pattern' => 'ecommerce.*', 'module' => 'shop', 'icon' => 'shop'],
         ['label' => 'Copilot IA', 'route' => 'copilot.index', 'pattern' => 'copilot.*', 'module' => 'copilot', 'icon' => 'sparkles', 'ai' => true],
+        ['label' => 'Forfait', 'route' => 'subscription.index', 'pattern' => 'subscription.*', 'module' => null, 'icon' => 'invoice'],
+        ['label' => 'Messages', 'route' => 'merchant-messages.index', 'pattern' => 'merchant-messages.*', 'module' => null, 'icon' => 'messages'],
         ['label' => 'Paramètres', 'route' => 'settings', 'pattern' => 'settings*', 'module' => null, 'icon' => 'settings'],
     ];
 @endphp
@@ -53,7 +55,6 @@
             @endforeach
         </div>
     </nav>
-
     <div class="border-t border-slate-100 p-3">
         <a href="{{ route('notifications.index') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
@@ -129,3 +130,4 @@
         </div>
     </div>
 </nav>
+@include('messages.widget')

@@ -30,8 +30,8 @@ class SubscriptionExpiredNotification extends Notification
             ->greeting('Bonjour '.$notifiable->name.',')
             ->line('L’abonnement de votre boutique '.$this->store->name.' est arrivé à expiration.')
             ->line('Votre compte marchand est temporairement suspendu.')
-            ->action('Voir les notifications', route('notifications.index'))
-            ->line('Contactez HubMarchand pour renouveler votre abonnement.');
+            ->action('Demander un renouvellement', route('subscription.index'))
+            ->line('Votre demande de renouvellement sera vérifiée par le super administrateur.');
     }
 
     /**

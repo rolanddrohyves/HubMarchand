@@ -140,6 +140,19 @@ body:has(.desktop-sidebar) main {
     animation: merchant-page-enter 380ms ease-out both;
 }
 
+.chat-widget-trigger {
+    animation: chat-bubble-pulse 2.8s ease-in-out infinite;
+}
+
+details[open] > .chat-widget-trigger {
+    animation: none;
+}
+
+.chat-widget-panel {
+    animation: chat-widget-enter 180ms ease-out both;
+    transform-origin: bottom right;
+}
+
 body:has(.desktop-sidebar) main section,
 body:has(.desktop-sidebar) main article {
     transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
@@ -177,7 +190,37 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     }
 }
 
+@keyframes chat-bubble-pulse {
+    0%,
+    100% {
+        box-shadow: 0 10px 24px rgb(15 23 42 / 18%);
+        transform: scale(1);
+    }
+
+    50% {
+        box-shadow: 0 12px 30px rgb(8 145 178 / 32%);
+        transform: scale(1.05);
+    }
+}
+
+@keyframes chat-widget-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .chat-widget-trigger,
+    .chat-widget-panel {
+        animation: none;
+    }
+
     body:has(.desktop-sidebar) main {
         animation: none;
     }

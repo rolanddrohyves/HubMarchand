@@ -62,12 +62,40 @@ class DatabaseSeeder extends Seeder
         SubscriptionPlan::updateOrCreate(
             ['name' => 'Essentiel'],
             [
-                'monthly_price' => 3000,
-                'annual_price' => 30000,
-                'product_limit' => 50,
+                'monthly_price' => 5000,
+                'annual_price' => 50000,
+                'product_limit' => 100,
                 'ai_included' => false,
                 'payment_methods' => ['mobile_money', 'card'],
-                'included_modules' => ['stock', 'pos', 'analytics', 'shop', 'crm', 'delivery', 'invoice'],
+                'included_modules' => ['stock', 'pos', 'analytics', 'crm'],
+                'is_renewable' => true,
+                'is_active' => true,
+            ],
+        );
+
+        SubscriptionPlan::updateOrCreate(
+            ['name' => 'Pro'],
+            [
+                'monthly_price' => 20000,
+                'annual_price' => 200000,
+                'product_limit' => 1000,
+                'ai_included' => true,
+                'payment_methods' => ['mobile_money', 'card'],
+                'included_modules' => ['stock', 'pos', 'analytics', 'shop', 'crm', 'delivery', 'copilot'],
+                'is_renewable' => true,
+                'is_active' => true,
+            ],
+        );
+
+        SubscriptionPlan::updateOrCreate(
+            ['name' => 'Business'],
+            [
+                'monthly_price' => 40000,
+                'annual_price' => 400000,
+                'product_limit' => null,
+                'ai_included' => true,
+                'payment_methods' => ['mobile_money', 'card'],
+                'included_modules' => ['stock', 'pos', 'analytics', 'shop', 'crm', 'delivery', 'invoice', 'copilot'],
                 'is_renewable' => true,
                 'is_active' => true,
             ],

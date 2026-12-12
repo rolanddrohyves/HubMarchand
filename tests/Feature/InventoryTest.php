@@ -43,7 +43,7 @@ test('authenticated user can view the organized inventory module without aggrega
         ->assertSee('data-variants-list', false)
         ->assertSee('data-add-variant', false)
         ->assertSee('value="STOCK-VAR-001"', false)
-        ->assertDontSee('Produits actifs')
+        ->assertSeeText('Produits actifs : 1')
         ->assertDontSee('Unités en stock')
         ->assertDontSee('Valeur du stock');
 });
@@ -146,6 +146,77 @@ test('finite plans prevent adding products after reaching their limit', function
         ->assertSessionHasErrors('product');
 
     expect($store->products()->count())->toBe(1);
+});
+
+test('inactive products are preserved and do not consume the active product allowance', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $plan = SubscriptionPlan::create([
+        'name' => 'Essentiel test',
+        'product_limit' => 2,
+        'is_active' => true,
+    ]);
+    $store->update(['subscription_plan_id' => $plan->id]);
+    Product::factory()->create(['store_id' => $store->id, 'is_active' => true]);
+    Product::factory()->create(['store_id' => $store->id, 'is_active' => false]);
+
+    $this->actingAs($user)
+        ->post('/stocks/produits', [
+            'name' => 'Deuxième produit actif',
+            'sku' => 'ACTIVE-002',
+            'stock_quantity' => 1,
+            'minimum_stock' => 0,
+            'purchase_price' => 100,
+            'unit_price' => 200,
+        ])
+        ->assertRedirect('/stocks');
+
+    expect($store->activeProductCount())->toBe(2)
+        ->and($store->products()->count())->toBe(3);
+
+    $this->actingAs($user)
+        ->post('/stocks/produits', [
+            'name' => 'Produit actif de trop',
+            'sku' => 'ACTIVE-003',
+            'stock_quantity' => 1,
+            'minimum_stock' => 0,
+            'purchase_price' => 100,
+            'unit_price' => 200,
+        ])
+        ->assertSessionHasErrors('product');
+
+    $this->actingAs($user)
+        ->get(route('inventory.index'))
+        ->assertOk()
+        ->assertSee('Produits actifs :')
+        ->assertSee('sur 2. Les produits inactifs et leurs données sont conservés.');
+});
+
+test('inactive products cannot be reactivated after the plan allowance is full', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $plan = SubscriptionPlan::create([
+        'name' => 'Essentiel test',
+        'product_limit' => 1,
+        'is_active' => true,
+    ]);
+    $store->update(['subscription_plan_id' => $plan->id]);
+    Product::factory()->create(['store_id' => $store->id, 'is_active' => true]);
+    $inactiveProduct = Product::factory()->create(['store_id' => $store->id, 'is_active' => false]);
+
+    $this->actingAs($user)
+        ->put(route('inventory.products.update', $inactiveProduct), [
+            'name' => $inactiveProduct->name,
+            'sku' => $inactiveProduct->sku,
+            'minimum_stock' => $inactiveProduct->minimum_stock,
+            'purchase_price' => $inactiveProduct->purchase_price,
+            'unit_price' => $inactiveProduct->unit_price,
+            'is_active' => 1,
+        ])
+        ->assertSessionHasErrors('product');
+
+    expect($inactiveProduct->fresh()->is_active)->toBeFalse()
+        ->and($store->activeProductCount())->toBe(1);
 });
 
 test('stock movement updates quantity and prevents negative stock', function () {

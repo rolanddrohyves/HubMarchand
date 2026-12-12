@@ -8,6 +8,8 @@
     ];
 
     if ($isSuperAdmin) {
+        $navigationItems[] = ['route' => 'super-admin.subscriptions', 'pattern' => 'super-admin.subscriptions*', 'label' => 'Abonnements', 'icon' => 'subscriptions'];
+        $navigationItems[] = ['route' => 'super-admin.messages', 'pattern' => 'super-admin.messages*', 'label' => 'Messages', 'icon' => 'messages'];
         $navigationItems[] = ['route' => 'super-admin.settings', 'pattern' => 'super-admin.settings*', 'label' => 'Paramètres système', 'icon' => 'settings'];
         $navigationItems[] = ['route' => 'super-admin.admins', 'pattern' => 'super-admin.admins*', 'label' => 'Administrateurs', 'icon' => 'admins'];
     }
@@ -47,6 +49,12 @@
                             @case('plans')
                                 <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>
                                 @break
+                            @case('subscriptions')
+                                <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8l-5-5H8Z"/><path d="M14 3v6h6M8 13h8M8 17h8"/>
+                                @break
+                            @case('messages')
+                                <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
+                                @break
                             @case('logs')
                                 <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>
                                 @break
@@ -66,7 +74,6 @@
             @endforeach
         </div>
     </nav>
-
     <div class="border-t border-white/10 p-4">
         <div class="flex items-center gap-3 rounded-xl bg-white/5 p-3">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 text-sm font-bold text-cyan-200">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
@@ -111,3 +118,4 @@
         </details>
     </div>
 </nav>
+@include('messages.widget')

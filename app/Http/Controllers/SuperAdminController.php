@@ -183,13 +183,8 @@ class SuperAdminController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'store_name' => ['required', 'string', 'max:255'],
-            'plan_id' => ['required', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
-            'subscription_ends_at' => ['nullable', 'date', 'after:today'],
         ]);
-
-        $merchant = null;
-
-        DB::transaction(function () use ($request, $validated, &$merchant): void {
+        DB::transaction(function () use ($request, $validated): void {
             $merchant = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -202,10 +197,6 @@ class SuperAdminController extends Controller
                 'name' => $validated['store_name'],
                 'email' => $merchant->email,
                 'status' => 'pending',
-                'subscription_plan_id' => $validated['plan_id'] ?? null,
-                'subscription_started_at' => now(),
-                'subscription_ends_at' => $validated['subscription_ends_at'] ?? now()->addMonth(),
-                'free_plan_used_at' => $this->isOneTimePlan($validated['plan_id']) ? now() : null,
             ]);
             PlatformAuditLog::create([
                 'actor_id' => $request->user()->id,
@@ -216,12 +207,12 @@ class SuperAdminController extends Controller
             ]);
         });
 
-        return back()->with('status', 'Compte marchand créé en attente de validation.');
+        return back()->with('status', 'Compte marchand créé. Le marchand pourra demander l’essai depuis son espace.');
     }
 
     public function assignPlan(Request $request, Store $store): RedirectResponse
     {
-        $this->authorizeStore($request, $store);
+        abort_unless($request->user()->isSuperAdmin(), 403);
         $validated = $request->validate([
             'plan_id' => ['required', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
             'subscription_ends_at' => ['nullable', 'date', 'after:today'],
@@ -238,6 +229,8 @@ class SuperAdminController extends Controller
             'subscription_plan_id' => $validated['plan_id'] ?? null,
             'subscription_started_at' => now(),
             'subscription_ends_at' => $validated['subscription_ends_at'] ?? now()->addMonth(),
+            'subscription_billing_cycle' => 'monthly',
+            'trial_ends_at' => null,
             'subscription_expired_notified_at' => null,
             'status' => 'active',
             'suspended_at' => null,
@@ -265,30 +258,44 @@ class SuperAdminController extends Controller
         ]);
     }
 
-    public function editMerchant(Store $store): View
+    public function editMerchant(Request $request, Store $store): View
     {
-        $this->authorizeStore(request(), $store);
+        $this->authorizeStore($request, $store);
 
         return view('super-admin.merchant-edit', [
-            'store' => $store->load('user'),
-            'plans' => SubscriptionPlan::where('is_active', true)->orderBy('monthly_price')->get(),
+            'store' => $store->load(['user', 'subscriptionPlan']),
+            'canManageSubscriptions' => $request->user()->isSuperAdmin(),
+            'plans' => $request->user()->isSuperAdmin()
+                ? SubscriptionPlan::where('is_active', true)->orderBy('monthly_price')->get()
+                : collect(),
         ]);
     }
 
     public function updateMerchant(Request $request, Store $store): RedirectResponse
     {
         $this->authorizeStore($request, $store);
-        $validated = $request->validate([
+        $canManageSubscriptions = $request->user()->isSuperAdmin();
+
+        if (! $canManageSubscriptions && ($request->has('plan_id') || $request->has('subscription_ends_at'))) {
+            abort(403);
+        }
+
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($store->user_id)],
             'store_name' => ['required', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:8'],
-            'plan_id' => ['required', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
-            'subscription_ends_at' => ['nullable', 'date', 'after:today'],
-        ]);
-        $plan = SubscriptionPlan::findOrFail($validated['plan_id']);
+        ];
 
-        if (! $plan->is_renewable && $store->free_plan_used_at !== null && $store->subscription_plan_id !== $plan->id) {
+        if ($canManageSubscriptions) {
+            $rules['plan_id'] = ['required', 'integer', Rule::exists('subscription_plans', 'id')->where('is_active', true)];
+            $rules['subscription_ends_at'] = ['nullable', 'date', 'after:today'];
+        }
+
+        $validated = $request->validate($rules);
+        $plan = $canManageSubscriptions ? SubscriptionPlan::findOrFail($validated['plan_id']) : null;
+
+        if ($plan !== null && ! $plan->is_renewable && $store->free_plan_used_at !== null && $store->subscription_plan_id !== $plan->id) {
             return back()->withInput()->with('error', 'Le forfait gratuit est utilisable une seule fois pour ce compte.');
         }
 
@@ -298,19 +305,28 @@ class SuperAdminController extends Controller
                 'email' => $validated['email'],
                 ...($request->filled('password') ? ['password' => Hash::make($validated['password'])] : []),
             ]);
-            $store->update([
+            $storeAttributes = [
                 'name' => $validated['store_name'],
                 'email' => $validated['email'],
-                'subscription_plan_id' => $validated['plan_id'],
-                'subscription_started_at' => now(),
-                'subscription_ends_at' => $validated['subscription_ends_at'] ?? now()->addMonth(),
-                'subscription_expired_notified_at' => null,
-                'status' => 'active',
-                'suspended_at' => null,
-                'free_plan_used_at' => ! $plan->is_renewable
-                    ? ($store->free_plan_used_at ?? now())
-                    : $store->free_plan_used_at,
-            ]);
+            ];
+
+            if ($plan !== null) {
+                $storeAttributes += [
+                    'subscription_plan_id' => $plan->id,
+                    'subscription_started_at' => now(),
+                    'subscription_ends_at' => $validated['subscription_ends_at'] ?? now()->addMonth(),
+                    'subscription_billing_cycle' => 'monthly',
+                    'trial_ends_at' => null,
+                    'subscription_expired_notified_at' => null,
+                    'status' => 'active',
+                    'suspended_at' => null,
+                    'free_plan_used_at' => ! $plan->is_renewable
+                        ? ($store->free_plan_used_at ?? now())
+                        : $store->free_plan_used_at,
+                ];
+            }
+
+            $store->update($storeAttributes);
         });
 
         return redirect()->route('super-admin.merchants.show', $store)->with('status', 'Compte marchand modifié.');
@@ -335,8 +351,19 @@ class SuperAdminController extends Controller
 
     public function toggleMerchant(Request $request, Store $store): RedirectResponse
     {
-        $this->authorizeStore($request, $store);
+        abort_unless($request->user()->isSuperAdmin(), 403);
         $status = $store->status === 'active' ? 'suspended' : 'active';
+
+        if (
+            $status === 'active'
+            && (
+                ! $store->subscriptionPlan()->where('is_active', true)->exists()
+                || ($store->subscription_ends_at !== null && $store->subscription_ends_at->isPast())
+            )
+        ) {
+            return back()->with('error', 'Validez d’abord une demande d’abonnement ou attribuez un forfait avec une échéance valide.');
+        }
+
         DB::transaction(function () use ($request, $store, $status): void {
             $store->update([
                 'status' => $status,
@@ -384,8 +411,8 @@ class SuperAdminController extends Controller
     public function destroyPlan(SubscriptionPlan $plan): RedirectResponse
     {
         abort_unless(request()->user()->isSuperAdmin(), 403);
-        if ($plan->stores()->exists()) {
-            return back()->with('error', 'Ce forfait ne peut pas être supprimé car il est attribué à une ou plusieurs boutiques.');
+        if ($plan->stores()->exists() || $plan->subscriptionRequests()->exists()) {
+            return back()->with('error', 'Ce forfait ne peut pas être supprimé car il est utilisé par une boutique ou une demande d’abonnement.');
         }
 
         $plan->delete();
