@@ -25,10 +25,6 @@ class CashClosingSchedule
         $now = $this->now($store);
         $today = $now->toDateString();
 
-        if ($this->hasClosing($store, $today)) {
-            return $today;
-        }
-
         $dueThrough = $this->hasReachedCutoff($store)
             ? $today
             : $now->subDay()->toDateString();
@@ -74,6 +70,17 @@ class CashClosingSchedule
         ];
     }
 
+    public function openingCashAmount(Store $store, string $date): int
+    {
+        $previousClosing = $store->cashClosings()
+            ->where('closed_on', '<', $date)
+            ->with('lines')
+            ->latest('closed_on')
+            ->first();
+
+        return (int) ($previousClosing?->lines->firstWhere('payment_method', 'cash')?->counted_amount ?? 0);
+    }
+
     public function hasClosing(Store $store, string $date): bool
     {
         return $store->cashClosings()->whereDate('closed_on', $date)->exists();
@@ -89,11 +96,12 @@ class CashClosingSchedule
             ]);
         }
 
-        $movementDate = $date ?? $this->now($store)->toDateString();
+        $today = $this->now($store)->toDateString();
+        $movementDate = $date ?? $today;
 
-        if ($this->hasClosing($store, $movementDate)) {
+        if ($movementDate < $today && $this->hasClosing($store, $movementDate)) {
             throw ValidationException::withMessages([
-                'cash_closing' => 'Cette journée de caisse est déjà clôturée. Le mouvement ne peut plus être ajouté.',
+                'cash_closing' => 'Un mouvement ne peut pas être daté d’une journée déjà clôturée.',
             ]);
         }
     }

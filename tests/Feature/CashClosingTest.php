@@ -70,7 +70,7 @@ test('merchant can close daily cash against sales and customer credit payments',
         'note' => 'Écart de fond de caisse vérifié.',
     ]);
 
-    $response->assertRedirect("/caisse/clotures?date={$date}");
+    $response->assertRedirect('/caisse');
     expect(CreditPayment::query()->where('sales_order_id', $creditOrder->id)->value('payment_method'))->toBe('mobile_money');
     $closing = CashClosing::query()->where('store_id', $store->id)->firstOrFail();
     $lines = $closing->lines()->get()->keyBy('payment_method');
@@ -181,7 +181,7 @@ test('cash closing deducts cash refunds from the expected cash balance', functio
     $this->actingAs($user)->post('/caisse/clotures', [
         'closed_on' => $date,
         'counted' => ['cash' => 0, 'mobile_money' => 0, 'card' => 0],
-    ])->assertRedirect("/caisse/clotures?date={$date}");
+    ])->assertRedirect('/caisse');
 
     $closing = CashClosing::query()->where('store_id', $store->id)->firstOrFail();
     $cashLine = $closing->lines()->where('payment_method', 'cash')->firstOrFail();
@@ -241,7 +241,7 @@ test('cash closing includes b2b invoice receipts and courier settlements by date
     $this->actingAs($user)->post('/caisse/clotures', [
         'closed_on' => $date,
         'counted' => ['cash' => 5000, 'mobile_money' => 7000, 'card' => 0],
-    ])->assertRedirect("/caisse/clotures?date={$date}");
+    ])->assertRedirect('/caisse');
 
     $closing = CashClosing::query()->where('store_id', $store->id)->firstOrFail();
     $lines = $closing->lines()->get()->keyBy('payment_method');
@@ -273,13 +273,15 @@ test('cashier must close at 22 even without movements and can continue the next 
     $this->post('/caisse/clotures', [
         'closed_on' => $date,
         'counted' => ['cash' => 0, 'mobile_money' => 0, 'card' => 0],
-    ])->assertRedirect($closingUrl);
+    ])->assertRedirect('/caisse');
 
     $closing = CashClosing::query()->where('store_id', $store->id)->firstOrFail();
     $lines = $closing->lines()->get();
     expect($lines)->toHaveCount(3)
         ->and($lines->sum('expected_amount'))->toBe(0)
         ->and($lines->sum('counted_amount'))->toBe(0);
+
+    $this->get('/caisse')->assertOk();
 
     $this->travelTo($currentTime->copy()->addDay()->setTime(0, 1));
     $this->get('/caisse')->assertOk();
@@ -290,6 +292,112 @@ test('cashier must close at 22 even without movements and can continue the next 
     ])->assertRedirect('/caisse');
 
     expect($product->fresh()->stock_quantity)->toBe(1);
+});
+
+test('cash register reopens after closing and carries the counted cash into the next closing', function () {
+    $currentTime = now('Africa/Dakar');
+    $date = $currentTime->toDateString();
+    $nextDate = $currentTime->copy()->addDay()->toDateString();
+    $this->travelTo($currentTime->copy()->setTime(21, 59));
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'stock_quantity' => 2,
+        'purchase_price' => 1000,
+        'unit_price' => 4000,
+    ]);
+    $this->actingAs($user);
+
+    $this->travelTo($currentTime->copy()->setTime(22, 1));
+    $this->post('/caisse/clotures', [
+        'closed_on' => $date,
+        'counted' => ['cash' => 5000, 'mobile_money' => 0, 'card' => 0],
+    ])->assertRedirect('/caisse');
+
+    $this->post('/caisse/commandes', [
+        'source' => 'pos',
+        'payment_status' => 'paid',
+        'items' => [['product_id' => $product->id, 'quantity' => 1]],
+    ])->assertRedirect('/caisse');
+
+    $this->travelTo($currentTime->copy()->addDay()->setTime(21, 59));
+    $this->get(route('pos.closings.show', ['date' => $nextDate]))
+        ->assertOk()
+        ->assertViewHas('openingCashAmount', 5000)
+        ->assertSee('9 000 F CFA');
+
+    $this->travelTo($currentTime->copy()->addDay()->setTime(22, 1));
+    $this->post('/caisse/clotures', [
+        'closed_on' => $nextDate,
+        'counted' => ['cash' => 9000, 'mobile_money' => 0, 'card' => 0],
+    ])->assertRedirect('/caisse');
+
+    $nextClosing = CashClosing::query()
+        ->where('store_id', $store->id)
+        ->whereDate('closed_on', $nextDate)
+        ->firstOrFail();
+    $cashLine = $nextClosing->lines()->where('payment_method', 'cash')->firstOrFail();
+
+    expect($cashLine->expected_amount)->toBe(4000)
+        ->and($cashLine->opening_amount)->toBe(5000)
+        ->and($cashLine->counted_amount)->toBe(9000)
+        ->and($cashLine->variance_amount)->toBe(0);
+
+    $this->get(route('pos.closings.show', ['date' => $nextDate]))
+        ->assertOk()
+        ->assertSee('9 000 F CFA');
+    $this->get('/caisse')->assertOk();
+});
+
+test('cash received after closing is reconciled in the next cash session', function () {
+    $currentTime = now('Africa/Dakar');
+    $date = $currentTime->toDateString();
+    $nextDate = $currentTime->copy()->addDay()->toDateString();
+    $this->travelTo($currentTime->copy()->setTime(21, 59));
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $customer = Customer::factory()->create(['store_id' => $store->id]);
+    $creditOrder = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'customer_id' => $customer->id,
+        'payment_method' => 'credit',
+        'status' => 'pending',
+        'total_amount' => 1000,
+        'paid_amount' => 0,
+        'paid_at' => null,
+    ]);
+    $this->actingAs($user);
+
+    $this->travelTo($currentTime->copy()->setTime(22, 1));
+    $this->post('/caisse/clotures', [
+        'closed_on' => $date,
+        'counted' => ['cash' => 2000, 'mobile_money' => 0, 'card' => 0],
+    ])->assertRedirect('/caisse');
+
+    $this->travelTo($currentTime->copy()->setTime(22, 5));
+    $this->post("/clients/{$customer->id}/paiements", [
+        'sales_order_id' => $creditOrder->id,
+        'amount' => 1000,
+        'payment_method' => 'cash',
+        'paid_at' => $date,
+    ])->assertRedirect();
+
+    $this->travelTo($currentTime->copy()->addDay()->setTime(22, 1));
+    $this->post('/caisse/clotures', [
+        'closed_on' => $nextDate,
+        'counted' => ['cash' => 3000, 'mobile_money' => 0, 'card' => 0],
+    ])->assertRedirect('/caisse');
+
+    $nextClosing = CashClosing::query()
+        ->where('store_id', $store->id)
+        ->whereDate('closed_on', $nextDate)
+        ->firstOrFail();
+    $cashLine = $nextClosing->lines()->where('payment_method', 'cash')->firstOrFail();
+
+    expect($cashLine->expected_amount)->toBe(1000)
+        ->and($cashLine->opening_amount)->toBe(2000)
+        ->and($cashLine->variance_amount)->toBe(0);
 });
 
 test('cash closing cutoff follows the store timezone', function () {
@@ -353,7 +461,7 @@ test('online payments after 22 are included in the next cash closing period', fu
     $this->actingAs($user)->post('/caisse/clotures', [
         'closed_on' => $date,
         'counted' => ['cash' => 5000, 'mobile_money' => 0, 'card' => 0],
-    ])->assertRedirect(route('pos.closings.show', ['date' => $date]));
+    ])->assertRedirect('/caisse');
 
     expect(CashClosing::query()->where('store_id', $store->id)->firstOrFail()
         ->lines()->where('payment_method', 'cash')->value('expected_amount'))->toBe(5000);

@@ -8,6 +8,10 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 
+beforeEach(function (): void {
+    $this->travelTo(now('Africa/Dakar')->setTime(21, 0));
+});
+
 test('authenticated user can open the register and order list', function () {
     $user = User::factory()->create();
     $store = Store::factory()->create(['user_id' => $user->id]);

@@ -12,7 +12,7 @@ class CashClosingLine extends Model
     /** @use HasFactory<CashClosingLineFactory> */
     use HasFactory;
 
-    protected $fillable = ['cash_closing_id', 'payment_method', 'expected_amount', 'refund_amount', 'counted_amount', 'variance_amount'];
+    protected $fillable = ['cash_closing_id', 'payment_method', 'expected_amount', 'opening_amount', 'refund_amount', 'counted_amount', 'variance_amount'];
 
     public function closing(): BelongsTo
     {

@@ -40,6 +40,11 @@
         <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
             Période : {{ $period['start']->format('d/m/Y à H:i') }} – {{ $period['end']->format('d/m/Y à H:i') }}.
         </p>
+        @if ($openingCashAmount > 0)
+            <p class="mt-3 rounded-xl bg-cyan-50 px-4 py-3 text-sm text-cyan-800">
+                Fond de caisse repris de la clôture précédente : {{ number_format($openingCashAmount, 0, ',', ' ') }} F CFA.
+            </p>
+        @endif
 
         <div class="mt-6 overflow-x-auto">
             <table class="w-full min-w-[38rem] text-left text-sm">
@@ -52,12 +57,13 @@
                         $line = $closing?->lines->firstWhere('payment_method', $method);
                         $expected = $expectedAmounts[$method] ?? 0;
                         $refund = $refundAmounts[$method] ?? 0;
-                        $netExpected = $expected - $refund;
+                        $opening = $method === 'cash' ? $openingCashAmount : 0;
+                        $netExpected = $opening + $expected - $refund;
                         $variance = $line?->variance_amount ?? 0;
                     @endphp
                     <tr>
                         <td class="py-3 font-medium">{{ $label }}</td>
-                        <td class="py-3 text-right">{{ number_format($line ? $line->expected_amount - $line->refund_amount : $netExpected, 0, ',', ' ') }} F CFA</td>
+                        <td class="py-3 text-right">{{ number_format($line ? $line->opening_amount + $line->expected_amount - $line->refund_amount : $netExpected, 0, ',', ' ') }} F CFA</td>
                         <td class="py-3 text-right">{{ number_format($line?->refund_amount ?? $refund, 0, ',', ' ') }} F CFA</td>
                         <td class="py-3 text-right">
                             @if ($closing)

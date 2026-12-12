@@ -14,6 +14,7 @@ use App\Models\SystemSetting;
 use App\Services\CashClosingSchedule;
 use App\Services\ProductStockService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -413,6 +414,9 @@ class PosController extends Controller
         $expectedAmounts = $closing
             ? $closing->lines->pluck('expected_amount', 'payment_method')->all()
             : $this->expectedAmounts($store, $date, $cashClosingSchedule);
+        $openingCashAmount = $closing
+            ? (int) ($closing->lines->firstWhere('payment_method', 'cash')?->opening_amount ?? 0)
+            : $cashClosingSchedule->openingCashAmount($store, $date);
         $refundAmounts = $closing
             ? $closing->lines->pluck('refund_amount', 'payment_method')->all()
             : $this->refundAmounts($store, $date, $cashClosingSchedule);
@@ -430,6 +434,7 @@ class PosController extends Controller
             'nextClosingDate',
             'period',
             'expectedAmounts',
+            'openingCashAmount',
             'refundAmounts',
             'paymentMethods',
         ));
@@ -486,6 +491,7 @@ class PosController extends Controller
             }
 
             $expectedAmounts = $this->expectedAmounts($lockedStore, $date, $cashClosingSchedule);
+            $openingCashAmount = $cashClosingSchedule->openingCashAmount($lockedStore, $date);
             $refundAmounts = $this->refundAmounts($lockedStore, $date, $cashClosingSchedule);
             $closing = $lockedStore->cashClosings()->create([
                 'closed_by' => $request->user()->id,
@@ -496,19 +502,21 @@ class PosController extends Controller
             foreach (self::PAYMENT_METHODS as $method => $label) {
                 $expected = $expectedAmounts[$method] ?? 0;
                 $refund = $refundAmounts[$method] ?? 0;
+                $opening = $method === 'cash' ? $openingCashAmount : 0;
                 $counted = (int) $validated['counted'][$method];
                 $lines[] = [
                     'payment_method' => $method,
                     'expected_amount' => $expected,
+                    'opening_amount' => $opening,
                     'refund_amount' => $refund,
                     'counted_amount' => $counted,
-                    'variance_amount' => $counted - ($expected - $refund),
+                    'variance_amount' => $counted - ($opening + $expected - $refund),
                 ];
             }
             $closing->lines()->createMany($lines);
         });
 
-        return redirect()->route('pos.closings.show', ['date' => $date])->with('status', 'Clôture de caisse enregistrée.');
+        return redirect()->route('pos.index')->with('status', 'Clôture enregistrée. La caisse est prête pour la prochaine journée.');
     }
 
     /**
@@ -520,6 +528,35 @@ class PosController extends Controller
         $period = $cashClosingSchedule->period($store, $date);
         $periodStart = $period['start']->setTimezone('UTC')->format('Y-m-d H:i:s');
         $periodEnd = $period['end']->setTimezone('UTC')->format('Y-m-d H:i:s');
+        $periodStartDate = $period['start']->toDateString();
+        $afterCutoffEnd = $period['start']->startOfDay()->addDay()->setTimezone('UTC')->format('Y-m-d H:i:s');
+        // Date-only payments recorded after the cutoff belong to the next session.
+        $filterDateOnlyPayments = function (Builder $query, string $dateColumn) use (
+            $date,
+            $periodStartDate,
+            $periodStart,
+            $periodEnd,
+            $afterCutoffEnd,
+        ): void {
+            $query->where(function (Builder $query) use (
+                $date,
+                $dateColumn,
+                $periodStartDate,
+                $periodStart,
+                $periodEnd,
+                $afterCutoffEnd,
+            ): void {
+                $query->where(function (Builder $query) use ($date, $dateColumn, $periodStart, $periodEnd): void {
+                    $query->whereDate($dateColumn, $date)
+                        ->where('created_at', '>=', $periodStart)
+                        ->where('created_at', '<', $periodEnd);
+                })->orWhere(function (Builder $query) use ($dateColumn, $periodStartDate, $periodStart, $afterCutoffEnd): void {
+                    $query->whereDate($dateColumn, $periodStartDate)
+                        ->where('created_at', '>=', $periodStart)
+                        ->where('created_at', '<', $afterCutoffEnd);
+                });
+            });
+        };
 
         $sales = $store->salesOrders()
             ->where('paid_at', '>=', $periodStart)
@@ -534,9 +571,10 @@ class PosController extends Controller
             $expected[$method] += (int) $amount;
         }
 
-        $creditPayments = CreditPayment::query()
-            ->whereDate('paid_at', $date)
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS))
+        $creditPaymentsQuery = CreditPayment::query()
+            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
+        $filterDateOnlyPayments($creditPaymentsQuery, 'paid_at');
+        $creditPayments = $creditPaymentsQuery
             ->whereHas('order', fn ($query) => $query
                 ->where('store_id', $store->id)
                 ->where('payment_method', 'credit'))
@@ -548,9 +586,10 @@ class PosController extends Controller
             $expected[$method] += (int) $amount;
         }
 
-        $b2bPayments = B2bPayment::query()
-            ->whereDate('paid_at', $date)
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS))
+        $b2bPaymentsQuery = B2bPayment::query()
+            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
+        $filterDateOnlyPayments($b2bPaymentsQuery, 'paid_at');
+        $b2bPayments = $b2bPaymentsQuery
             ->whereHas('document', fn ($query) => $query
                 ->where('store_id', $store->id)
                 ->where('type', 'invoice'))
@@ -562,10 +601,11 @@ class PosController extends Controller
             $expected[$method] += (int) $amount;
         }
 
-        $courierSettlements = DeliverySettlement::query()
+        $courierSettlementsQuery = DeliverySettlement::query()
             ->where('store_id', $store->id)
-            ->whereDate('settled_at', $date)
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS))
+            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
+        $filterDateOnlyPayments($courierSettlementsQuery, 'settled_at');
+        $courierSettlements = $courierSettlementsQuery
             ->selectRaw('payment_method, SUM(amount) as amount')
             ->groupBy('payment_method')
             ->pluck('amount', 'payment_method');

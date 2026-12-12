@@ -27,6 +27,7 @@
         <thead>
             <tr>
                 <th>Mode de paiement</th>
+                <th>Fond initial</th>
                 <th>Montant attendu</th>
                 <th>Remboursements</th>
                 <th>Attendu net</th>
@@ -37,13 +38,15 @@
         <tbody>
             @foreach (['cash' => 'Espèces', 'mobile_money' => 'Mobile Money', 'card' => 'Carte bancaire'] as $method => $label)
                 @php($line = $cashClosing->lines->firstWhere('payment_method', $method))
+                @php($opening = $line?->opening_amount ?? 0)
                 @php($expected = $line?->expected_amount ?? 0)
                 @php($refund = $line?->refund_amount ?? 0)
                 <tr>
                     <td>{{ $label }}</td>
+                    <td>{{ number_format($opening, 0, ',', ' ') }} {{ $currencyLabel }}</td>
                     <td>{{ number_format($expected, 0, ',', ' ') }} {{ $currencyLabel }}</td>
                     <td>{{ number_format($refund, 0, ',', ' ') }} {{ $currencyLabel }}</td>
-                    <td>{{ number_format($expected - $refund, 0, ',', ' ') }} {{ $currencyLabel }}</td>
+                    <td>{{ number_format($opening + $expected - $refund, 0, ',', ' ') }} {{ $currencyLabel }}</td>
                     <td>{{ number_format($line?->counted_amount ?? 0, 0, ',', ' ') }} {{ $currencyLabel }}</td>
                     <td>{{ ($line?->variance_amount ?? 0) > 0 ? '+' : '' }}{{ number_format($line?->variance_amount ?? 0, 0, ',', ' ') }} {{ $currencyLabel }}</td>
                 </tr>
