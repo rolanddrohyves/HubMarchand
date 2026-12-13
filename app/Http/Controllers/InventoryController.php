@@ -310,6 +310,10 @@ class InventoryController extends Controller
             return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans un bon de commande.']);
         }
 
+        if ($product->salesOrderItems()->exists()) {
+            return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans une vente.']);
+        }
+
         if ($product->bundles()->exists() || DB::table('sales_order_item_components')->where('product_id', $product->id)->exists()) {
             return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans un kit existant ou vendu.']);
         }

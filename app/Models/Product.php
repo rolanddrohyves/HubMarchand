@@ -111,6 +111,11 @@ class Product extends Model
         return $this->hasMany(PurchaseOrderItem::class);
     }
 
+    public function salesOrderItems(): HasMany
+    {
+        return $this->hasMany(SalesOrderItem::class);
+    }
+
     public function isLowStock(): bool
     {
         return $this->availableStock() <= $this->minimum_stock;

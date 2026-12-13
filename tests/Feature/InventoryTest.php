@@ -2,6 +2,8 @@
 
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\Store;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
@@ -278,6 +280,27 @@ test('user can view and delete their product', function () {
     $response = $this->actingAs($user)->delete("/stocks/produits/{$product->id}");
     $response->assertRedirect('/stocks');
     $this->assertDatabaseMissing('products', ['id' => $product->id]);
+});
+
+test('user receives an error instead of a server error when deleting a product used in a sale', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    $order = SalesOrder::factory()->create(['store_id' => $store->id]);
+    SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => $product->id,
+    ]);
+
+    $response = $this->actingAs($user)
+        ->from('/stocks')
+        ->delete("/stocks/produits/{$product->id}");
+
+    $response->assertRedirect('/stocks')
+        ->assertSessionHasErrors([
+            'product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans une vente.',
+        ]);
+    $this->assertModelExists($product);
 });
 
 test('product detail exposes its editor in a modal', function () {

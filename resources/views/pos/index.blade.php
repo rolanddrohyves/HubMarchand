@@ -190,8 +190,7 @@
                         <p class="truncate font-bold text-slate-900">{{ $order->reference }}</p>
                         <p class="mt-1 text-xs text-slate-500">{{ $order->customer_name ?: 'Client comptoir' }} · {{ $order->ordered_at->format('d/m/Y H:i') }} · {{ $order->items->sum('quantity') }} article(s) · {{ ['pos' => 'Caisse', 'ecommerce' => 'E-commerce', 'social' => 'Réseaux sociaux'][$order->source] }}</p>
                     </div>
-                    <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold {{ $order->fulfillment_status === 'delivered' ? 'bg-green-100 text-green-700' : ($order->fulfillment_status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700') }}">{{ ['pending' => 'À préparer', 'preparing' => 'En préparation', 'ready' => 'Prête', 'delivered' => 'Livrée'][$order->fulfillment_status] }}</span>
-                    <strong class="text-sm text-slate-900 sm:text-right">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</strong>
+                    <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold {{ $order->fulfillment_status === 'delivered' ? 'bg-green-100 text-green-700' : ($order->fulfillment_status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700') }}">{{ ['pending' => 'À préparer', 'preparing' => 'En préparation', 'ready' => 'Prête', 'picked_up' => 'Ramassée', 'in_transit' => 'En cours de livraison', 'delivered' => 'Livrée', 'failed' => 'Échec de livraison', 'returned' => 'Retournée'][$order->fulfillment_status] ?? ucfirst(str_replace('_', ' ', $order->fulfillment_status)) }}</span>                    <strong class="text-sm text-slate-900 sm:text-right">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</strong>
                 </a>
             @empty
                 <p class="px-4 py-8 text-center text-sm text-slate-500">Aucune commande enregistrée.</p>
