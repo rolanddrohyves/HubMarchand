@@ -338,7 +338,6 @@ class SuperAdminController extends Controller
         DB::transaction(function () use ($request, $store): void {
             // Clear restrictOnDelete references before cascading the store and owner.
             $store->purchaseOrders()->delete();
-            $store->cashClosings()->delete();
             $store->salesReturns()->delete();
             DB::table('customer_credit_redemptions')
                 ->whereIn('customer_credit_id', DB::table('customer_credits')->where('store_id', $store->id)->select('id'))

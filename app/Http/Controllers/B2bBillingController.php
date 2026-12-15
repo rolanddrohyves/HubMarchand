@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\B2bDocument;
 use App\Models\Product;
 use App\Models\Store;
-use App\Services\CashClosingSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -229,11 +228,10 @@ class B2bBillingController extends Controller
     public function payment(
         Request $request,
         B2bDocument $document,
-        CashClosingSchedule $cashClosingSchedule,
     ): RedirectResponse {
         $store = $request->user()->currentStore();
         abort_unless($document->store_id === $store->id, 404);
-        $today = $cashClosingSchedule->now($store)->toDateString();
+        $today = now($store->timezone ?: config('app.timezone'))->toDateString();
         $validated = $request->validate([
             'amount' => ['required', 'integer', 'min:1'],
             'payment_method' => ['required', Rule::in($store->payment_methods ?: ['cash', 'mobile_money', 'card'])],
@@ -241,9 +239,8 @@ class B2bBillingController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($request, $store, $document, $validated, $cashClosingSchedule): void {
+        DB::transaction(function () use ($request, $store, $document, $validated): void {
             $lockedStore = Store::query()->lockForUpdate()->findOrFail($store->id);
-            $cashClosingSchedule->assertCanRecord($lockedStore, $validated['paid_at']);
             $lockedDocument = B2bDocument::query()
                 ->where('store_id', $lockedStore->id)
                 ->lockForUpdate()

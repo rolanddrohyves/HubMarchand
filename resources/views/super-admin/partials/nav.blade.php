@@ -34,7 +34,7 @@
             @foreach ($navigationItems as $item)
                 @php($active = request()->routeIs($item['pattern']))
                 <a href="{{ route($item['route']) }}" @class([
-                    'flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition',
+                    'flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400',
                     'bg-white/10 text-cyan-200 shadow-sm' => $active,
                     'text-slate-300 hover:bg-white/5 hover:text-white' => ! $active,
                 ]) @if ($active) aria-current="page" @endif>
@@ -94,11 +94,13 @@
         <a href="{{ route('super-admin.index') }}" class="flex min-w-0 items-center gap-2">
             @if ($systemSettings->logo_path)
                 <img src="{{ asset('storage/'.$systemSettings->logo_path) }}" class="h-9 w-9 rounded-lg bg-white object-contain p-1" alt="{{ $systemSettings->name }}">
+            @else
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500 text-sm font-black text-white" aria-hidden="true">H</span>
             @endif
             <span class="truncate text-sm font-black uppercase tracking-[0.1em]">{{ $systemSettings->name }} <span class="text-slate-400">Admin</span></span>
         </a>
         <details class="relative">
-            <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 [&::-webkit-details-marker]:hidden">
+            <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 [&::-webkit-details-marker]:hidden">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 Menu
             </summary>
@@ -107,10 +109,15 @@
                     @foreach ($navigationItems as $item)
                         @php($active = request()->routeIs($item['pattern']))
                         <a href="{{ route($item['route']) }}" @class([
-                            'rounded-xl px-3 py-2.5 text-sm font-semibold',
+                            'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400',
                             'bg-white/10 text-cyan-200' => $active,
                             'text-slate-200 hover:bg-white/5 hover:text-white' => ! $active,
-                        ]) @if ($active) aria-current="page" @endif>{{ $item['label'] }}</a>
+                        ]) @if ($active) aria-current="page" @endif>
+                            <span>{{ $item['label'] }}</span>
+                            @if ($active)
+                                <span class="h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true"></span>
+                            @endif
+                        </a>
                     @endforeach
                     <a href="{{ route('logout') }}" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/10">Déconnexion</a>
                 </div>

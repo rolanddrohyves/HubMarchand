@@ -9,14 +9,18 @@
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
     @include('super-admin.partials.nav')
     <main class="super-admin-main mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <header>
-            <p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Gestion du marchand</p>
-            <h1 class="mt-2 text-3xl font-bold">Modifier {{ $store->name }}</h1>
+        <header class="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Gestion du marchand</p>
+                <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Modifier {{ $store->name }}</h1>
+                <p class="mt-2 text-sm text-slate-600">Mettez à jour le profil et les paramètres du compte.</p>
+            </div>
+            <a href="{{ route('super-admin.merchants.show', $store) }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Retour à la fiche</a>
         </header>
         @if($errors->any())
-            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
+            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ $errors->first() }}</div>
         @endif
-        <form method="POST" action="{{ route('super-admin.merchants.update', $store) }}" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form method="POST" action="{{ route('super-admin.merchants.update', $store) }}" class="space-y-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             @csrf
             @method('PUT')
             <div class="grid gap-4 sm:grid-cols-2">
@@ -55,9 +59,9 @@
                     </div>
                 @endif
             </div>
-            <div class="flex justify-end gap-3">
-                <a href="{{ route('super-admin.merchants.show', $store) }}" class="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700">Annuler</a>
-                <button class="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white">Enregistrer</button>
+            <div class="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
+                <a href="{{ route('super-admin.merchants.show', $store) }}" class="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Annuler</a>
+                <button type="submit" class="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700">Enregistrer les modifications</button>
             </div>
         </form>
     </main>

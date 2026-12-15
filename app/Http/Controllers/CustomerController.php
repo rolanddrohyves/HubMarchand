@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Store;
-use App\Services\CashClosingSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +75,7 @@ class CustomerController extends Controller
         return view('customers.show', compact('customer', 'paymentMethods', 'today'));
     }
 
-    public function payment(Request $request, Customer $customer, CashClosingSchedule $cashClosingSchedule): RedirectResponse
+    public function payment(Request $request, Customer $customer): RedirectResponse
     {
         abort_unless($customer->store_id === $this->boutique($request)->id, 404);
         $store = $this->boutique($request);
@@ -85,12 +84,11 @@ class CustomerController extends Controller
             'sales_order_id' => ['required', Rule::exists('sales_orders', 'id')->where('customer_id', $customer->id)->where('store_id', $customer->store_id)],
             'amount' => ['required', 'integer', 'min:1'],
             'payment_method' => ['required', Rule::in($store->payment_methods ?: ['cash', 'mobile_money', 'card'])],
-            'paid_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$cashClosingSchedule->now($store)->toDateString()],
+            'paid_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now($store->timezone ?: config('app.timezone'))->toDateString()],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
-        DB::transaction(function () use ($customer, $store, $validated, $cashClosingSchedule): void {
+        DB::transaction(function () use ($customer, $store, $validated): void {
             $lockedStore = Store::query()->lockForUpdate()->findOrFail($store->id);
-            $cashClosingSchedule->assertCanRecord($lockedStore, $validated['paid_at']);
             $order = $customer->orders()
                 ->where('store_id', $lockedStore->id)
                 ->lockForUpdate()

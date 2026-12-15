@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AccueilController;
 use App\Http\Controllers\AiCopilotController;
 use App\Http\Controllers\AnalyticsController;
@@ -18,11 +19,11 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SalesReturnController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StoreActionRequestController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\SuperAdminMessageController;
 use App\Http\Controllers\SuperAdminSubscriptionController;
-use App\Http\Middleware\RequireCashClosing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -59,10 +60,12 @@ Route::get('/health', function () {
 })->name('health');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/abonnement', [SubscriptionController::class, 'index'])->name('subscription.index');
-    Route::post('/abonnement/demandes', [SubscriptionController::class, 'store'])->name('subscription.requests.store');
-    Route::get('/messagerie', [MerchantMessageController::class, 'index'])->name('merchant-messages.index');
-    Route::post('/messagerie', [MerchantMessageController::class, 'store'])->name('merchant-messages.store');
+    Route::middleware('store-owner')->group(function () {
+        Route::get('/abonnement', [SubscriptionController::class, 'index'])->name('subscription.index');
+        Route::post('/abonnement/demandes', [SubscriptionController::class, 'store'])->name('subscription.requests.store');
+        Route::get('/messagerie', [MerchantMessageController::class, 'index'])->name('merchant-messages.index');
+        Route::post('/messagerie', [MerchantMessageController::class, 'store'])->name('merchant-messages.store');
+    });
 
     Route::middleware('super-admin')->prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/', [SuperAdminController::class, 'index'])->name('index');
@@ -99,6 +102,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/accueil', [AccueilController::class, 'index'])->name('accueil');
         Route::middleware('module:analytics')->group(function () {
             Route::get('/analytique', [AnalyticsController::class, 'index'])->name('analytics.index');
+            Route::get('/comptabilite', [AccountingController::class, 'index'])->name('accounting.index');
+            Route::post('/comptabilite/ecritures', [AccountingController::class, 'store'])->name('accounting.entries.store');
             Route::get('/analytique/rapports/{report}', [AnalyticsReportController::class, 'show'])->name('analytics.reports.show');
             Route::post('/analytique/depenses', [AnalyticsController::class, 'storeExpense'])->name('analytics.expenses.store');
             Route::delete('/analytique/depenses/{expense}', [AnalyticsController::class, 'destroyExpense'])->name('analytics.expenses.destroy');
@@ -121,19 +126,24 @@ Route::middleware('auth')->group(function () {
             Route::get('/facturation-b2b/{document}', [B2bBillingController::class, 'show'])->name('billing.show');
             Route::post('/facturation-b2b/{document}/convertir', [B2bBillingController::class, 'convert'])->name('billing.convert');
             Route::put('/facturation-b2b/{document}/statut', [B2bBillingController::class, 'updateStatus'])->name('billing.status');
-            Route::post('/facturation-b2b/{document}/paiements', [B2bBillingController::class, 'payment'])->middleware(RequireCashClosing::class)->name('billing.payments.store');
+            Route::post('/facturation-b2b/{document}/paiements', [B2bBillingController::class, 'payment'])->name('billing.payments.store');
         });
         Route::middleware('module:delivery')->group(function () {
             Route::get('/livraisons', [DeliveryController::class, 'index'])->name('delivery.index');
             Route::put('/livraisons/commandes/{salesOrder}', [DeliveryController::class, 'updateOrder'])->name('delivery.orders.update');
             Route::post('/livraisons/livreurs', [DeliveryController::class, 'courier'])->name('delivery.couriers.store');
             Route::post('/livraisons/zones', [DeliveryController::class, 'zone'])->name('delivery.zones.store');
-            Route::post('/livraisons/rapprochements', [DeliveryController::class, 'settle'])->middleware(RequireCashClosing::class)->name('delivery.settlements.store');
+            Route::post('/livraisons/rapprochements', [DeliveryController::class, 'settle'])->name('delivery.settlements.store');
         });
-        Route::get('/parametres', [SettingsController::class, 'index'])->name('settings');
-        Route::put('/parametres', [SettingsController::class, 'update'])->name('settings.update');
-        Route::post('/parametres/equipe', [SettingsController::class, 'addMember'])->name('settings.team.store');
-        Route::delete('/parametres/equipe/{member}', [SettingsController::class, 'removeMember'])->name('settings.team.destroy');
+        Route::middleware('store-owner')->group(function () {
+            Route::get('/parametres', [SettingsController::class, 'index'])->name('settings');
+            Route::put('/parametres', [SettingsController::class, 'update'])->name('settings.update');
+            Route::post('/parametres/equipe', [SettingsController::class, 'addMember'])->name('settings.team.store');
+            Route::put('/parametres/equipe/{member}/role', [SettingsController::class, 'updateMemberRole'])->name('settings.team.role.update');
+            Route::delete('/parametres/equipe/{member}', [SettingsController::class, 'removeMember'])->name('settings.team.destroy');
+            Route::post('/parametres/demandes/{actionRequest}/approuver', [StoreActionRequestController::class, 'approve'])->name('settings.action-requests.approve');
+            Route::post('/parametres/demandes/{actionRequest}/refuser', [StoreActionRequestController::class, 'reject'])->name('settings.action-requests.reject');
+        });
         Route::middleware('module:stock')->group(function () {
             Route::get('/stocks', [InventoryController::class, 'index'])->name('inventory.index');
             Route::post('/stocks/produits', [InventoryController::class, 'store'])->name('inventory.products.store');
@@ -146,21 +156,18 @@ Route::middleware('auth')->group(function () {
             Route::post('/stocks/bons-de-commande/{purchaseOrder}/receptionner', [InventoryController::class, 'receivePurchaseOrder'])->name('inventory.purchase-orders.receive');
         });
         Route::middleware('module:pos')->group(function () {
-            Route::get('/caisse', [PosController::class, 'index'])->middleware(RequireCashClosing::class)->name('pos.index');
-            Route::post('/caisse/commandes', [PosController::class, 'store'])->middleware(RequireCashClosing::class)->name('pos.orders.store');
+            Route::get('/caisse', [PosController::class, 'index'])->name('pos.index');
+            Route::post('/caisse/commandes', [PosController::class, 'store'])->name('pos.orders.store');
             Route::get('/caisse/commandes/{salesOrder}', [PosController::class, 'show'])->name('pos.orders.show');
             Route::get('/caisse/commandes/{salesOrder}/pdf', [PosController::class, 'downloadPdf'])->name('pos.orders.pdf');
             Route::put('/caisse/commandes/{salesOrder}/statut', [PosController::class, 'updateStatus'])->name('pos.orders.status');
-            Route::post('/caisse/commandes/{salesOrder}/retours', [SalesReturnController::class, 'store'])->middleware(RequireCashClosing::class)->name('pos.orders.returns.store');
-            Route::get('/caisse/clotures', [PosController::class, 'closing'])->name('pos.closings.show');
-            Route::get('/caisse/clotures/{cashClosing}/pdf', [PosController::class, 'downloadClosingPdf'])->name('pos.closings.pdf');
-            Route::post('/caisse/clotures', [PosController::class, 'storeClosing'])->name('pos.closings.store');
+            Route::post('/caisse/commandes/{salesOrder}/retours', [SalesReturnController::class, 'store'])->name('pos.orders.returns.store');
         });
         Route::middleware('module:crm')->group(function () {
             Route::get('/clients', [CustomerController::class, 'index'])->name('customers.index');
             Route::post('/clients', [CustomerController::class, 'store'])->name('customers.store');
             Route::get('/clients/{customer}', [CustomerController::class, 'show'])->name('customers.show');
-            Route::post('/clients/{customer}/paiements', [CustomerController::class, 'payment'])->middleware(RequireCashClosing::class)->name('customers.payments.store');
+            Route::post('/clients/{customer}/paiements', [CustomerController::class, 'payment'])->name('customers.payments.store');
             Route::post('/clients/{customer}/relancer', [CustomerController::class, 'remind'])->name('customers.reminders.store');
         });
     });

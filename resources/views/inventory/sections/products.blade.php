@@ -8,7 +8,9 @@
         @endif
     </p>
     @if ($productLimit !== null && $activeProductCount >= $productLimit)
-        <a href="{{ route('subscription.index') }}" class="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-800 hover:bg-cyan-100">Voir les forfaits supérieurs</a>
+        @if ($isStoreOwner)
+            <a href="{{ route('subscription.index') }}" class="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-800 hover:bg-cyan-100">Voir les forfaits supérieurs</a>
+        @endif
     @endif
     <button type="button" id="open-add-product-modal" @disabled($productLimit !== null && $activeProductCount >= $productLimit) class="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-100 disabled:cursor-not-allowed disabled:bg-slate-400">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
@@ -272,12 +274,12 @@
                                 <label class="flex items-center gap-2 text-xs font-medium text-slate-700"><input type="checkbox" name="is_active" value="1" @checked($productEditModalIsReopened ? old('is_active', 0) : $product->is_active)> Produit actif</label>
                                 <button class="rounded-lg bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white">Enregistrer les modifications</button>
                         </form>
-                        <form method="POST" action="{{ route('inventory.products.destroy', $product) }}" class="ml-auto" onsubmit="return confirm('Voulez-vous vraiment supprimer ce produit ?');">
+                        <form method="POST" action="{{ route('inventory.products.destroy', $product) }}" class="ml-auto" onsubmit="return confirm('{{ $canDeleteImmediately ? 'Voulez-vous vraiment supprimer ce produit ?' : 'Envoyer une demande de suppression au propriétaire ?' }}');">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" aria-label="Supprimer le produit {{ $product->name }}" title="Supprimer" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200">
+                            <button type="submit" aria-label="{{ $canDeleteImmediately ? 'Supprimer le produit' : 'Demander la suppression du produit' }} {{ $product->name }}" title="{{ $canDeleteImmediately ? 'Supprimer' : 'Demander la suppression' }}" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/></svg>
-                                <span class="sr-only">Supprimer le produit {{ $product->name }}</span>
+                                <span class="sr-only">{{ $canDeleteImmediately ? 'Supprimer' : 'Demander la suppression' }} le produit {{ $product->name }}</span>
                             </button>
                         </form>
                     </div>

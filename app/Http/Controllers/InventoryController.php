@@ -6,6 +6,8 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Models\Store;
+use App\Services\StoreRecordDeletion;
+use App\Services\StoreRoleAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ use Illuminate\View\View;
 
 class InventoryController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, StoreRoleAccess $roles): View
     {
         $store = $request->user()->currentStore();
         $section = $request->query('section', 'products');
@@ -92,6 +94,8 @@ class InventoryController extends Controller
         return view('inventory.index', [
             'store' => $store,
             'section' => $section,
+            'canDeleteImmediately' => $roles->isOwner($request->user(), $store),
+            'isStoreOwner' => $roles->isOwner($request->user(), $store),
             ...$sectionData,
         ]);
     }
@@ -289,39 +293,54 @@ class InventoryController extends Controller
         return $redirect->with('status', 'Produit mis à jour.');
     }
 
-    public function show(Request $request, Product $product): View
+    public function show(Request $request, StoreRoleAccess $roles, Product $product): View
     {
         $this->ensureProductBelongsToUser($request, $product);
+        $store = $request->user()->currentStore();
         $product->load(['variants', 'suppliers', 'components', 'movements' => fn ($query) => $query->latest()->limit(20)]);
-        $componentProducts = $request->user()->currentStore()
+        $componentProducts = $store
             ->products()
             ->where('product_type', '!=', 'bundle')
             ->orderBy('name')
             ->get(['id', 'name', 'sku']);
+        $canDeleteImmediately = $roles->isOwner($request->user(), $store);
 
-        return view('inventory.show', compact('product', 'componentProducts'));
+        return view('inventory.show', compact('product', 'componentProducts', 'canDeleteImmediately'));
     }
 
-    public function destroy(Request $request, Product $product): RedirectResponse
-    {
+    public function destroy(
+        Request $request,
+        StoreRoleAccess $roles,
+        StoreRecordDeletion $deletion,
+        Product $product,
+    ): RedirectResponse {
         $this->ensureProductBelongsToUser($request, $product);
+        $store = $request->user()->currentStore();
 
-        if ($product->purchaseOrderItems()->exists()) {
-            return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans un bon de commande.']);
+        if (! $roles->isOwner($request->user(), $store)) {
+            $pendingRequest = $store->actionRequests()
+                ->where('action', 'delete')
+                ->where('subject_type', 'product')
+                ->where('subject_id', $product->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($pendingRequest) {
+                return back()->with('status', 'Une demande de suppression de ce produit est déjà en attente.');
+            }
+
+            $store->actionRequests()->create([
+                'requested_by' => $request->user()->id,
+                'action' => 'delete',
+                'subject_type' => 'product',
+                'subject_id' => $product->id,
+                'subject_label' => $product->name,
+            ]);
+
+            return back()->with('status', 'Demande de suppression envoyée au propriétaire de la boutique.');
         }
 
-        if ($product->salesOrderItems()->exists()) {
-            return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans une vente.']);
-        }
-
-        if ($product->bundles()->exists() || DB::table('sales_order_item_components')->where('product_id', $product->id)->exists()) {
-            return back()->withErrors(['product' => 'Ce produit ne peut pas être supprimé car il est utilisé dans un kit existant ou vendu.']);
-        }
-
-        if ($product->image_path) {
-            Storage::disk('public')->delete($product->image_path);
-        }
-        $product->delete();
+        $deletion->deleteProduct($product);
 
         return redirect()->route('inventory.index')->with('status', 'Produit supprimé.');
     }
@@ -468,7 +487,7 @@ class InventoryController extends Controller
 
     private function ensureProductBelongsToUser(Request $request, Product $product): void
     {
-        abort_unless($product->store_id === $request->user()->store?->id, 404);
+        abort_unless($product->store_id === $request->user()->currentStore()->id, 404);
     }
 
     /**

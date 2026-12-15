@@ -13,34 +13,63 @@
         ];
     @endphp
 
-    <header class="flex flex-wrap items-end justify-between gap-5">
+    <header class="flex flex-wrap items-end justify-between gap-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
         <div>
-            <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">Administration plateforme</p>
+            <p class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">
+                <span class="h-2 w-2 rounded-full bg-cyan-500" aria-hidden="true"></span>
+                Administration plateforme
+            </p>
             <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vue d’ensemble</h1>
             <p class="mt-2 max-w-2xl text-sm text-slate-600">Suivez l’activité des boutiques, les inscriptions et les opérations récentes.</p>
         </div>
-        <div class="flex items-center gap-3">
-            <span class="text-right text-xs text-slate-500">Données actualisées<br><strong class="text-slate-700">{{ now()->format('d/m/Y à H:i') }}</strong></span>
-            <a href="{{ route('super-admin.index') }}" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-cyan-300 hover:text-cyan-800" aria-label="Actualiser le tableau de bord">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="rounded-xl bg-slate-50 px-4 py-2.5 text-right ring-1 ring-slate-200">
+                <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vue actualisée</span>
+                <strong class="mt-0.5 block text-sm text-slate-800">{{ now()->format('d/m/Y à H:i') }}</strong>
+            </div>
+            <a href="{{ route('super-admin.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600" aria-label="Actualiser le tableau de bord">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
-                <span class="hidden sm:inline">Actualiser</span>
+                Actualiser
             </a>
         </div>
     </header>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Indicateurs plateforme">
+    <section aria-labelledby="platform-metrics-heading">
+        <div class="mb-4">
+            <h2 id="platform-metrics-heading" class="text-lg font-bold text-slate-950">Indicateurs de la plateforme</h2>
+            <p class="mt-1 text-sm text-slate-500">État du portefeuille marchand et des offres.</p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         @foreach ([
-            ['Marchands inscrits', $merchantCount, 'Tous les comptes de votre périmètre', 'super-admin.merchants', 'bg-cyan-50 text-cyan-700'],
-            ['Marchands actifs', $activeMerchantCount, 'Comptes actuellement actifs', 'super-admin.merchants', 'bg-emerald-50 text-emerald-700'],
-            ['En attente', $pendingMerchantCount, 'À vérifier ou valider', 'super-admin.merchants', 'bg-amber-50 text-amber-700'],
-            ['Suspendus', $suspendedMerchantCount, 'Comptes suspendus', 'super-admin.merchants', 'bg-rose-50 text-rose-700'],
-            ['Forfaits actifs', $planCount, 'Offres disponibles', 'super-admin.plans', 'bg-indigo-50 text-indigo-700'],
-        ] as [$label, $value, $description, $route, $iconStyle])
-            <a href="{{ route($route) }}" class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md">
+            ['Marchands inscrits', $merchantCount, 'Tous les comptes de votre périmètre', 'super-admin.merchants', 'border-l-cyan-500', 'bg-cyan-50 text-cyan-700', 'merchants'],
+            ['Marchands actifs', $activeMerchantCount, 'Comptes actuellement actifs', 'super-admin.merchants', 'border-l-emerald-500', 'bg-emerald-50 text-emerald-700', 'active'],
+            ['En attente', $pendingMerchantCount, 'À vérifier ou valider', 'super-admin.merchants', 'border-l-amber-500', 'bg-amber-50 text-amber-700', 'pending'],
+            ['Suspendus', $suspendedMerchantCount, 'Comptes suspendus', 'super-admin.merchants', 'border-l-rose-500', 'bg-rose-50 text-rose-700', 'suspended'],
+            ['Forfaits actifs', $planCount, 'Offres disponibles', 'super-admin.plans', 'border-l-indigo-500', 'bg-indigo-50 text-indigo-700', 'plans'],
+        ] as [$label, $value, $description, $route, $borderStyle, $iconStyle, $icon])
+            <a href="{{ route($route) }}" class="group rounded-2xl border border-slate-200 border-l-4 {{ $borderStyle }} bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600">
                 <div class="flex items-start justify-between gap-3">
                     <p class="text-sm font-semibold text-slate-600">{{ $label }}</p>
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl {{ $iconStyle }}">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            @switch($icon)
+                                @case('merchants')
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M5 10v10h14V10M4 10V5l8-3 8 3v5M9 20v-6h6v6"/>
+                                    @break
+                                @case('active')
+                                    <circle cx="12" cy="12" r="9" stroke-linecap="round" stroke-linejoin="round"/><path stroke-linecap="round" stroke-linejoin="round" d="m8 12 2.5 2.5L16 9"/>
+                                    @break
+                                @case('pending')
+                                    <circle cx="12" cy="12" r="9" stroke-linecap="round" stroke-linejoin="round"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+                                    @break
+                                @case('suspended')
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 9 6 6m0-6-6 6"/>
+                                    @break
+                                @case('plans')
+                                    <rect x="2" y="5" width="20" height="14" rx="2" stroke-linecap="round" stroke-linejoin="round"/><path stroke-linecap="round" stroke-linejoin="round" d="M2 10h20M6 15h4"/>
+                                    @break
+                            @endswitch
+                        </svg>
                     </span>
                 </div>
                 <p class="mt-3 text-3xl font-bold tracking-tight text-slate-950">{{ number_format($value, 0, ',', ' ') }}</p>
@@ -48,6 +77,7 @@
                 <span class="mt-4 inline-flex items-center gap-1 text-xs font-bold text-cyan-700 group-hover:text-cyan-900">Ouvrir <span aria-hidden="true">→</span></span>
             </a>
         @endforeach
+        </div>
     </section>
 
     <section class="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.65fr)]">
@@ -99,7 +129,11 @@
         </article>
     </section>
 
-    <section class="grid gap-6 xl:grid-cols-2">
+    <section aria-labelledby="recent-activity-heading" class="grid gap-6 xl:grid-cols-2">
+        <div class="xl:col-span-2">
+            <h2 id="recent-activity-heading" class="text-lg font-bold text-slate-950">Activité récente</h2>
+            <p class="mt-1 text-sm text-slate-500">Dernières inscriptions et opérations enregistrées.</p>
+        </div>
         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                 <div>

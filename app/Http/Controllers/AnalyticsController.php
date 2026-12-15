@@ -8,6 +8,7 @@ use App\Models\SalesReturnItem;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Services\AnalyticsPeriod;
+use App\Services\StoreRoleAccess;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,7 +20,7 @@ use Illuminate\View\View;
 
 class AnalyticsController extends Controller
 {
-    public function index(Request $request, AnalyticsPeriod $analyticsPeriod): View
+    public function index(Request $request, AnalyticsPeriod $analyticsPeriod, StoreRoleAccess $roles): View
     {
         $store = $request->user()->currentStore();
         $period = $request->validate(['period' => ['nullable', Rule::in(['day', 'week', 'month', 'year'])]])['period'] ?? 'month';
@@ -126,6 +127,7 @@ class AnalyticsController extends Controller
         $revenueChange = $this->percentageChange($revenue, $previousRevenue);
         $salesChange = $this->percentageChange($volume, $previousVolume);
         $expensesChange = $this->percentageChange($expenses, $previousExpenses);
+        $canDeleteImmediately = $roles->isOwner($request->user(), $store);
 
         return view('analytics.index', compact(
             'store',
@@ -165,6 +167,7 @@ class AnalyticsController extends Controller
             'expensesChange',
             'previousExpenses',
             'marginRate',
+            'canDeleteImmediately',
         ));
     }
 
@@ -182,9 +185,34 @@ class AnalyticsController extends Controller
         return back()->with('status', 'Dépense enregistrée.');
     }
 
-    public function destroyExpense(Request $request, Expense $expense): RedirectResponse
+    public function destroyExpense(Request $request, StoreRoleAccess $roles, Expense $expense): RedirectResponse
     {
-        abort_unless($expense->store_id === $request->user()->currentStore()->id, 404);
+        $store = $request->user()->currentStore();
+        abort_unless($expense->store_id === $store->id, 404);
+
+        if (! $roles->isOwner($request->user(), $store)) {
+            $pendingRequest = $store->actionRequests()
+                ->where('action', 'delete')
+                ->where('subject_type', 'expense')
+                ->where('subject_id', $expense->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($pendingRequest) {
+                return back()->with('status', 'Une demande de suppression de cette dépense est déjà en attente.');
+            }
+
+            $store->actionRequests()->create([
+                'requested_by' => $request->user()->id,
+                'action' => 'delete',
+                'subject_type' => 'expense',
+                'subject_id' => $expense->id,
+                'subject_label' => $expense->label,
+            ]);
+
+            return back()->with('status', 'Demande de suppression envoyée au propriétaire de la boutique.');
+        }
+
         $expense->delete();
 
         return back()->with('status', 'Dépense supprimée.');

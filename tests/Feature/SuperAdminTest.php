@@ -2,7 +2,6 @@
 
 use App\Models\B2bDocument;
 use App\Models\B2bPayment;
-use App\Models\CashClosing;
 use App\Models\Customer;
 use App\Models\CustomerCredit;
 use App\Models\CustomerCreditRedemption;
@@ -275,10 +274,6 @@ test('super admins can delete a merchant account and its store', function () {
         'store_id' => $store->id,
         'supplier_id' => $supplier->id,
         'user_id' => $merchant->id,
-    ]);
-    CashClosing::factory()->create([
-        'store_id' => $store->id,
-        'closed_by' => $merchant->id,
     ]);
     $product = Product::factory()->create(['store_id' => $store->id]);
     $bundle = Product::factory()->create([

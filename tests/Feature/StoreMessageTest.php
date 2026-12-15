@@ -38,6 +38,9 @@ test('merchants and super admins exchange messages in their store conversation',
 
     $this->get(route('super-admin.messages.show', $store))
         ->assertOk()
+        ->assertSee(route('super-admin.messages.store', $store), false)
+        ->assertSee('Historique des messages')
+        ->assertSee('Votre réponse')
         ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
 
     $this->from(route('super-admin.messages.show', $store))

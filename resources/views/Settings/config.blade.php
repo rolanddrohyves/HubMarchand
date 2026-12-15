@@ -66,16 +66,10 @@
             </div>
         </section>
 
-        @foreach ($members as $member)
-            <form id="remove-member-{{ $member->id }}" method="POST" action="{{ route('settings.team.destroy', $member) }}">
-                @csrf
-                @method('DELETE')
-            </form>
-        @endforeach
-
-        <form id="store-settings-form" method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data" class="space-y-6">
+        <form id="store-settings-form" method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data" class="space-y-6" data-modal-title="Modifier les paramètres de la boutique" data-modal-trigger="Modifier les paramètres" data-modal-key="store-settings" data-modal-reopen="{{ old('_modal_form') === 'store-settings' ? 'true' : 'false' }}" data-modal-size="wide">
             @csrf
             @method('PUT')
+            <input type="hidden" name="_modal_form" value="store-settings">
 
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-xl font-bold text-slate-900">Informations générales</h2>
@@ -238,26 +232,66 @@
 
         <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="text-xl font-bold text-slate-900">Gestion de l’équipe</h2>
-            <p class="mt-1 text-sm text-slate-500">Ajoutez des employés et attribuez leurs responsabilités.</p>
+            <p class="mt-1 text-sm text-slate-500">Seul le propriétaire gère les accès. Les rôles limitent les modules accessibles ; les suppressions demandent son approbation.</p>
             <div class="mt-5 space-y-3">
                 @forelse ($members as $member)
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
-                        <div><p class="font-semibold text-slate-800">{{ $member->name }}</p><p class="text-sm text-slate-500">{{ $member->email }} · {{ ['admin' => 'Administrateur', 'manager' => 'Gérant', 'seller' => 'Vendeur'][$member->role] ?? $member->role }}</p></div>
-                        <button type="submit" form="remove-member-{{ $member->id }}" class="text-sm font-semibold text-red-600">Retirer</button>
+                        <div><p class="font-semibold text-slate-800">{{ $member->name }}</p><p class="text-sm text-slate-500">{{ $member->email }} · {{ $roles->roleLabel($member->role) }}</p></div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('settings.team.role.update', $member) }}" class="flex gap-2" data-modal-title="Modifier le rôle de {{ $member->name }}" data-modal-trigger="Modifier le rôle" data-modal-key="member-role-{{ $member->id }}" data-modal-reopen="{{ old('_modal_form') === 'member-role-'.$member->id ? 'true' : 'false' }}">
+                                @csrf @method('PUT')
+                                <select name="role" aria-label="Rôle de {{ $member->name }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="cashier" @selected($member->role === 'cashier')>Caissier / caissière</option><option value="seller" @selected($member->role === 'seller')>Vendeur</option><option value="stock_manager" @selected($member->role === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(in_array($member->role, ['supervisor', 'manager', 'admin'], true))>Superviseur</option></select>
+                                <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Enregistrer</button>
+                            </form>
+                            <form id="remove-member-{{ $member->id }}" method="POST" action="{{ route('settings.team.destroy', $member) }}" data-modal-title="Retirer {{ $member->name }} de l’équipe" data-modal-trigger="Retirer" data-modal-key="remove-member-{{ $member->id }}" data-modal-reopen="{{ old('_modal_form') === 'remove-member-'.$member->id ? 'true' : 'false' }}">
+                                @csrf @method('DELETE')
+                                <p class="text-sm text-slate-600">Cette personne ne pourra plus se connecter à la boutique.</p>
+                                <button class="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Confirmer le retrait</button>
+                            </form>
+                        </div>
                     </div>
                 @empty
                     <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucun employé ajouté.</p>
                 @endforelse
             </div>
-            <form id="team-member-form" method="POST" action="{{ route('settings.team.store') }}" class="mt-6 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2" data-modal-title="Ajouter un membre à l’équipe" data-modal-trigger="Ajouter un membre" data-modal-key="team-member-create" data-modal-reopen="{{ old('_modal_form') === 'team-member-create' ? 'true' : 'false' }}">
-                @csrf
-                <input type="hidden" name="_modal_form" value="team-member-create">
-                <input name="name" value="{{ old('name') }}" required placeholder="Nom de l’employé" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                <input name="email" value="{{ old('email') }}" type="email" required placeholder="Email professionnel" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                <input name="password" type="password" required minlength="8" placeholder="Mot de passe temporaire" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                <select name="role" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="admin" @selected(old('role', 'admin') === 'admin')>Administrateur</option><option value="manager" @selected(old('role') === 'manager')>Gérant</option><option value="seller" @selected(old('role') === 'seller')>Vendeur</option></select>
-                <button type="submit" class="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white sm:col-span-2">Ajouter à l’équipe</button>
-            </form>
+            <div class="mt-6 border-t border-slate-200 pt-5">
+                <h3 class="font-semibold text-slate-900">Demandes de suppression à approuver</h3>
+                <div class="mt-3 space-y-3">
+                    @forelse ($pendingActionRequests as $actionRequest)
+                        <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                            <div>
+                                <p class="font-semibold text-slate-900">{{ $actionRequest->subject_label }}</p>
+                                <p class="text-sm text-slate-600">{{ $actionRequest->subject_type === 'product' ? 'Produit' : 'Dépense' }} · demandée par {{ $actionRequest->requester->name }} · {{ $actionRequest->created_at->format('d/m/Y H:i') }}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <form method="POST" action="{{ route('settings.action-requests.approve', $actionRequest) }}" data-modal-title="Confirmer la suppression de {{ $actionRequest->subject_label }}" data-modal-trigger="Approuver" data-modal-key="approve-action-{{ $actionRequest->id }}" data-modal-reopen="{{ old('_modal_form') === 'approve-action-'.$actionRequest->id ? 'true' : 'false' }}">
+                                    @csrf
+                                    <p class="text-sm text-slate-600">Cette action supprimera définitivement cet élément.</p>
+                                    <button class="mt-4 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700">Confirmer la suppression</button>
+                                </form>
+                                <form method="POST" action="{{ route('settings.action-requests.reject', $actionRequest) }}" data-modal-title="Refuser la demande de suppression" data-modal-trigger="Refuser" data-modal-key="reject-action-{{ $actionRequest->id }}" data-modal-reopen="{{ old('_modal_form') === 'reject-action-'.$actionRequest->id ? 'true' : 'false' }}">
+                                    @csrf
+                                    <p class="text-sm text-slate-600">L’élément restera dans la boutique et la demande sera refusée.</p>
+                                    <button class="mt-4 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Confirmer le refus</button>
+                                </form>
+                            </div>
+                        </article>
+                    @empty
+                        <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucune demande en attente.</p>
+                    @endforelse
+                </div>
+            </div>
+            <div class="mt-6 border-t border-slate-200 pt-5">
+                <form id="team-member-form" method="POST" action="{{ route('settings.team.store') }}" class="grid gap-3 sm:grid-cols-2" data-modal-title="Ajouter un membre à l’équipe" data-modal-trigger="Ajouter un membre" data-modal-key="team-member-create" data-modal-reopen="{{ old('_modal_form') === 'team-member-create' ? 'true' : 'false' }}">
+                    @csrf
+                    <input type="hidden" name="_modal_form" value="team-member-create">
+                    <input name="name" value="{{ old('name') }}" required placeholder="Nom de l’employé" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                    <input name="email" value="{{ old('email') }}" type="email" required placeholder="Email professionnel" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                    <input name="password" type="password" required minlength="8" placeholder="Mot de passe temporaire" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                    <select name="role" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="cashier" @selected(old('role', 'cashier') === 'cashier')>Caissier / caissière · caisse uniquement</option><option value="seller" @selected(old('role') === 'seller')>Vendeur · caisse, clients, facturation et livraisons</option><option value="stock_manager" @selected(old('role') === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(old('role') === 'supervisor')>Superviseur · tous les modules opérationnels</option></select>
+                    <button type="submit" class="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white sm:col-span-2">Ajouter à l’équipe</button>
+                </form>
+            </div>
         </section>
     </main>
     <script>

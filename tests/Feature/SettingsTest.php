@@ -40,17 +40,24 @@ test('settings and team member forms stay separate and the add form opens in a m
     $xpath = new DOMXPath($document);
     $saveButton = $xpath->query('//*[@id="save-settings"]')->item(0);
     $taxRateInput = $xpath->query('//input[@name="tax_rate"]')->item(0);
+    $settingsForm = $xpath->query('//*[@id="store-settings-form"]')->item(0);
+    $roleForm = $xpath->query('//form[@data-modal-key="member-role-'.$member->id.'"]')->item(0);
     $teamMemberForm = $xpath->query('//*[@id="team-member-form"]')->item(0);
     $removeMemberForm = $xpath->query('//form[@id="remove-member-'.$member->id.'"]')->item(0);
 
     $this->assertNotNull($saveButton);
     $this->assertNotNull($taxRateInput);
+    $this->assertNotNull($settingsForm);
+    $this->assertNotNull($roleForm);
     $this->assertNotNull($teamMemberForm);
     $this->assertNotNull($removeMemberForm);
     expect($xpath->query('ancestor::form[@id="store-settings-form"]', $saveButton)->length)->toBe(1)
         ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $taxRateInput)->length)->toBe(1)
         ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $removeMemberForm)->length)->toBe(0)
         ->and($xpath->query('ancestor::form[@id="store-settings-form"]', $teamMemberForm)->length)->toBe(0)
+        ->and($settingsForm->getAttribute('data-modal-title'))->toBe('Modifier les paramètres de la boutique')
+        ->and($roleForm->getAttribute('data-modal-trigger'))->toBe('Modifier le rôle')
+        ->and($removeMemberForm->getAttribute('data-modal-trigger'))->toBe('Retirer')
         ->and($teamMemberForm->getAttribute('data-modal-title'))->toBe('Ajouter un membre à l’équipe');
 });
 

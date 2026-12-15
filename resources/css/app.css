@@ -9,9 +9,9 @@
 }
 
 :root {
-    --brand-primary: #0891b2;
+    --brand-primary: #2563eb;
     --brand-secondary: #0f172a;
-    --brand-accent: #f59e0b;
+    --brand-accent: #d97706;
     --color-cyan-500: var(--brand-primary);
     --color-cyan-600: var(--brand-primary);
     --color-cyan-700: var(--brand-primary);
@@ -32,11 +32,11 @@ body:has(.desktop-sidebar) {
     --merchant-shell: var(--brand-secondary);
     --merchant-shell-deep: color-mix(in srgb, var(--brand-secondary), black 18%);
     --merchant-accent: var(--brand-primary);
-    --merchant-canvas: #e8efeb;
-    --merchant-surface: #fbf8f0;
-    --merchant-border: #d3ded8;
+    --merchant-canvas: #f1f5f9;
+    --merchant-surface: #ffffff;
+    --merchant-border: #dbe3ec;
     background-color: var(--merchant-canvas);
-    color: #203432;
+    color: #1e293b;
 }
 
 body:has(.desktop-sidebar) .bg-white {
@@ -44,11 +44,11 @@ body:has(.desktop-sidebar) .bg-white {
 }
 
 body:has(.desktop-sidebar) .bg-slate-50 {
-    background-color: #f2f2e9;
+    background-color: #f8fafc;
 }
 
 body:has(.desktop-sidebar) .bg-slate-100 {
-    background-color: #e2ebe6;
+    background-color: #f1f5f9;
 }
 
 body:has(.desktop-sidebar) .border-slate-100,
@@ -85,7 +85,7 @@ body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] .text-slate-700,
 body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] .text-slate-800,
 body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] .text-slate-900,
 body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] .text-slate-950 {
-    color: #d6e5df;
+    color: #cbd5e1;
 }
 
 body:has(.desktop-sidebar) .desktop-sidebar .text-red-600,
@@ -101,8 +101,8 @@ body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] .bg-slate-950 {
 body:has(.desktop-sidebar) .desktop-sidebar a[aria-current="page"],
 body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] a[aria-current="page"] {
     background-color: var(--merchant-shell-deep);
-    box-shadow: inset 3px 0 #57d2bb;
-    color: #8be4d2;
+    box-shadow: inset 3px 0 #60a5fa;
+    color: #93c5fd;
 }
 
 body:has(.desktop-sidebar) .desktop-sidebar a:not([aria-current="page"]):hover,
@@ -114,7 +114,7 @@ body:has(.desktop-sidebar) nav[aria-label="Navigation mobile"] a:hover {
 body:has(.desktop-sidebar) main input:not([type="checkbox"]):not([type="radio"]),
 body:has(.desktop-sidebar) main select,
 body:has(.desktop-sidebar) main textarea {
-    background-color: #fffdf7;
+    background-color: #ffffff;
     border-color: var(--merchant-border);
 }
 
@@ -172,8 +172,8 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
 @media (hover: hover) {
     body:has(.desktop-sidebar) main section:hover,
     body:has(.desktop-sidebar) main article:hover {
-        border-color: #b6cbc1;
-        box-shadow: 0 14px 32px rgb(18 59 57 / 8%);
+        border-color: #bfccda;
+        box-shadow: 0 14px 32px rgb(15 23 42 / 8%);
         transform: translateY(-2px);
     }
 }
@@ -198,7 +198,7 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     }
 
     50% {
-        box-shadow: 0 12px 30px rgb(8 145 178 / 32%);
+        box-shadow: 0 12px 30px rgb(37 99 235 / 32%);
         transform: scale(1.05);
     }
 }
@@ -248,12 +248,12 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     max-height: min(92vh, 60rem);
     margin: auto;
     overflow-y: auto;
-    border: 1px solid #d3ded8;
+    border: 1px solid #dbe3ec;
     border-radius: 1.25rem;
     padding: 0;
-    background: #fbf8f0;
-    color: #203432;
-    box-shadow: 0 24px 80px rgb(7 30 29 / 28%);
+    background: #ffffff;
+    color: #1e293b;
+    box-shadow: 0 24px 80px rgb(15 23 42 / 28%);
 }
 
 .merchant-form-modal[data-size="wide"] {
@@ -261,7 +261,7 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
 }
 
 .merchant-form-modal::backdrop {
-    background: rgb(7 30 29 / 62%);
+    background: rgb(15 23 42 / 62%);
     backdrop-filter: blur(3px);
 }
 
@@ -277,14 +277,14 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    border-bottom: 1px solid #d3ded8;
+    border-bottom: 1px solid #dbe3ec;
     padding: 1rem 1.5rem;
-    background: #fbf8f0;
+    background: #ffffff;
 }
 
 .merchant-form-modal__title {
     margin: 0;
-    color: #123b39;
+    color: #0f172a;
     font-size: 1.125rem;
     font-weight: 700;
 }
@@ -299,7 +299,7 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     border: 0;
     border-radius: 0.75rem;
     background: transparent;
-    color: #526764;
+    color: #64748b;
     font-size: 1.75rem;
     line-height: 1;
     cursor: pointer;
@@ -307,8 +307,8 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
 }
 
 .merchant-form-modal__close:hover {
-    background: #e8efeb;
-    color: #123b39;
+    background: #eff6ff;
+    color: #1e40af;
 }
 
 .merchant-form-modal__form {
@@ -324,10 +324,10 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
     min-height: 2.75rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid #0f766e;
+    border: 1px solid #2563eb;
     border-radius: 0.75rem;
     padding: 0.7rem 1rem;
-    background: #0f766e;
+    background: #2563eb;
     color: #fff;
     font-size: 0.875rem;
     font-weight: 600;
@@ -336,14 +336,14 @@ body:has(.desktop-sidebar) main button:not(:disabled):active {
 }
 
 .merchant-form-modal__trigger:hover {
-    background: #0b5d57;
-    box-shadow: 0 8px 18px rgb(15 118 110 / 18%);
+    background: #1d4ed8;
+    box-shadow: 0 8px 18px rgb(37 99 235 / 18%);
     transform: translateY(-1px);
 }
 
 .merchant-form-modal__trigger:focus-visible,
 .merchant-form-modal__close:focus-visible {
-    outline: 3px solid #5eead4;
+    outline: 3px solid #93c5fd;
     outline-offset: 3px;
 }
 

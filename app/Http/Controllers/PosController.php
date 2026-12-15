@@ -2,19 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\B2bPayment;
-use App\Models\CashClosing;
-use App\Models\CreditPayment;
-use App\Models\DeliverySettlement;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesReturnItem;
 use App\Models\Store;
 use App\Models\SystemSetting;
-use App\Services\CashClosingSchedule;
 use App\Services\ProductStockService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,12 +21,6 @@ use Illuminate\View\View;
 
 class PosController extends Controller
 {
-    private const PAYMENT_METHODS = [
-        'cash' => 'Espèces',
-        'mobile_money' => 'Mobile Money',
-        'card' => 'Carte bancaire',
-    ];
-
     public function index(Request $request): View
     {
         $store = $this->boutique($request);
@@ -50,7 +38,6 @@ class PosController extends Controller
     public function store(
         Request $request,
         ProductStockService $productStockService,
-        CashClosingSchedule $cashClosingSchedule,
     ): RedirectResponse {
         $store = $this->boutique($request);
         $request->merge(['payment_method' => $request->input('payment_method', 'cash')]);
@@ -74,9 +61,8 @@ class PosController extends Controller
             'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        DB::transaction(function () use ($request, $store, $validated, $productStockService, $cashClosingSchedule): void {
+        DB::transaction(function () use ($request, $store, $validated, $productStockService): void {
             $store = Store::query()->lockForUpdate()->findOrFail($store->id);
-            $cashClosingSchedule->assertCanRecord($store);
             $subtotal = 0;
             $cost = 0;
             $lines = [];
@@ -300,7 +286,6 @@ class PosController extends Controller
         Request $request,
         SalesOrder $salesOrder,
         ProductStockService $productStockService,
-        CashClosingSchedule $cashClosingSchedule,
     ): RedirectResponse {
         $store = $this->boutique($request);
         abort_unless($salesOrder->store_id === $store->id, 404);
@@ -311,18 +296,7 @@ class PosController extends Controller
             'delivery_zone' => ['nullable', 'string', 'max:255'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
         ]);
-        if (
-            $validated['status'] === 'paid'
-            && $salesOrder->status !== 'paid'
-            && $salesOrder->payment_method !== 'credit'
-            && ($requiredDate = $cashClosingSchedule->requiredDate($store)) !== null
-        ) {
-            return redirect()
-                ->route('pos.closings.show', ['date' => $requiredDate])
-                ->with('warning', "La clôture de la journée du {$requiredDate} est obligatoire avant de poursuivre.");
-        }
-
-        DB::transaction(function () use ($request, $salesOrder, $validated, $productStockService, $cashClosingSchedule): void {
+        DB::transaction(function () use ($request, $salesOrder, $validated, $productStockService): void {
             $store = Store::query()->lockForUpdate()->findOrFail($salesOrder->store_id);
             $order = SalesOrder::query()->where('store_id', $store->id)->lockForUpdate()->findOrFail($salesOrder->id);
 
@@ -348,10 +322,6 @@ class PosController extends Controller
                 throw ValidationException::withMessages([
                     'status' => 'Les règlements d’une vente à crédit doivent être enregistrés depuis la fiche client.',
                 ]);
-            }
-
-            if ($validated['status'] === 'paid' && $order->status !== 'paid') {
-                $cashClosingSchedule->assertCanRecord($store);
             }
 
             if ($validated['status'] === 'cancelled' && $order->status !== 'cancelled') {
@@ -400,238 +370,6 @@ class PosController extends Controller
         });
 
         return back()->with('status', 'Commande et livraison mises à jour.');
-    }
-
-    public function closing(Request $request, CashClosingSchedule $cashClosingSchedule): View
-    {
-        $store = $this->boutique($request);
-        $today = $cashClosingSchedule->now($store)->toDateString();
-        $validated = $request->validate([
-            'date' => ['nullable', 'date', 'before_or_equal:'.$today],
-        ]);
-        $date = $validated['date'] ?? $cashClosingSchedule->requiredDate($store) ?? $today;
-        $closing = $store->cashClosings()->with('lines')->whereDate('closed_on', $date)->first();
-        $expectedAmounts = $closing
-            ? $closing->lines->pluck('expected_amount', 'payment_method')->all()
-            : $this->expectedAmounts($store, $date, $cashClosingSchedule);
-        $openingCashAmount = $closing
-            ? (int) ($closing->lines->firstWhere('payment_method', 'cash')?->opening_amount ?? 0)
-            : $cashClosingSchedule->openingCashAmount($store, $date);
-        $refundAmounts = $closing
-            ? $closing->lines->pluck('refund_amount', 'payment_method')->all()
-            : $this->refundAmounts($store, $date, $cashClosingSchedule);
-        $paymentMethods = self::PAYMENT_METHODS;
-        $nextClosingDate = $cashClosingSchedule->nextClosingDate($store);
-        $canClose = $cashClosingSchedule->canCloseDate($store, $date);
-        $period = $cashClosingSchedule->period($store, $date);
-
-        return view('pos.closing', compact(
-            'store',
-            'date',
-            'today',
-            'closing',
-            'canClose',
-            'nextClosingDate',
-            'period',
-            'expectedAmounts',
-            'openingCashAmount',
-            'refundAmounts',
-            'paymentMethods',
-        ));
-    }
-
-    public function downloadClosingPdf(
-        Request $request,
-        CashClosing $cashClosing,
-        CashClosingSchedule $cashClosingSchedule,
-    ): Response {
-        $store = $this->boutique($request);
-        abort_unless($cashClosing->store_id === $store->id, 404);
-        $cashClosing->load(['store', 'closer', 'lines']);
-        $period = $cashClosingSchedule->period($store, $cashClosing->closed_on->toDateString());
-        $currencyLabel = $store->currency === 'XOF' ? 'F CFA' : $store->currency;
-
-        return Pdf::loadView('pos.closing-pdf', compact(
-            'cashClosing',
-            'period',
-            'currencyLabel',
-        ))
-            ->setPaper('a4')
-            ->download('cloture-caisse-'.$cashClosing->closed_on->format('Y-m-d').'.pdf');
-    }
-
-    public function storeClosing(Request $request, CashClosingSchedule $cashClosingSchedule): RedirectResponse
-    {
-        $store = $this->boutique($request);
-        $today = $cashClosingSchedule->now($store)->toDateString();
-        $rules = [
-            'closed_on' => ['required', 'date', 'before_or_equal:'.$today],
-            'counted' => ['required', 'array:cash,mobile_money,card'],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ];
-        foreach (array_keys(self::PAYMENT_METHODS) as $method) {
-            $rules["counted.{$method}"] = ['required', 'integer', 'min:0'];
-        }
-        $validated = $request->validate($rules);
-        $date = $validated['closed_on'];
-
-        DB::transaction(function () use ($request, $store, $date, $validated, $cashClosingSchedule): void {
-            $lockedStore = Store::query()->lockForUpdate()->findOrFail($store->id);
-
-            if ($cashClosingSchedule->hasClosing($lockedStore, $date)) {
-                throw ValidationException::withMessages([
-                    'closed_on' => 'La caisse de cette journée a déjà été clôturée.',
-                ]);
-            }
-
-            if (! $cashClosingSchedule->canCloseDate($lockedStore, $date)) {
-                throw ValidationException::withMessages([
-                    'closed_on' => "Clôturez d’abord la journée du {$cashClosingSchedule->nextClosingDate($lockedStore)}. La clôture du jour est disponible à partir de 22 h.",
-                ]);
-            }
-
-            $expectedAmounts = $this->expectedAmounts($lockedStore, $date, $cashClosingSchedule);
-            $openingCashAmount = $cashClosingSchedule->openingCashAmount($lockedStore, $date);
-            $refundAmounts = $this->refundAmounts($lockedStore, $date, $cashClosingSchedule);
-            $closing = $lockedStore->cashClosings()->create([
-                'closed_by' => $request->user()->id,
-                'closed_on' => $date,
-                'note' => $validated['note'] ?? null,
-            ]);
-            $lines = [];
-            foreach (self::PAYMENT_METHODS as $method => $label) {
-                $expected = $expectedAmounts[$method] ?? 0;
-                $refund = $refundAmounts[$method] ?? 0;
-                $opening = $method === 'cash' ? $openingCashAmount : 0;
-                $counted = (int) $validated['counted'][$method];
-                $lines[] = [
-                    'payment_method' => $method,
-                    'expected_amount' => $expected,
-                    'opening_amount' => $opening,
-                    'refund_amount' => $refund,
-                    'counted_amount' => $counted,
-                    'variance_amount' => $counted - ($opening + $expected - $refund),
-                ];
-            }
-            $closing->lines()->createMany($lines);
-        });
-
-        return redirect()->route('pos.index')->with('status', 'Clôture enregistrée. La caisse est prête pour la prochaine journée.');
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function expectedAmounts(Store $store, string $date, CashClosingSchedule $cashClosingSchedule): array
-    {
-        $expected = array_fill_keys(array_keys(self::PAYMENT_METHODS), 0);
-        $period = $cashClosingSchedule->period($store, $date);
-        $periodStart = $period['start']->setTimezone('UTC')->format('Y-m-d H:i:s');
-        $periodEnd = $period['end']->setTimezone('UTC')->format('Y-m-d H:i:s');
-        $periodStartDate = $period['start']->toDateString();
-        $afterCutoffEnd = $period['start']->startOfDay()->addDay()->setTimezone('UTC')->format('Y-m-d H:i:s');
-        // Date-only payments recorded after the cutoff belong to the next session.
-        $filterDateOnlyPayments = function (Builder $query, string $dateColumn) use (
-            $date,
-            $periodStartDate,
-            $periodStart,
-            $periodEnd,
-            $afterCutoffEnd,
-        ): void {
-            $query->where(function (Builder $query) use (
-                $date,
-                $dateColumn,
-                $periodStartDate,
-                $periodStart,
-                $periodEnd,
-                $afterCutoffEnd,
-            ): void {
-                $query->where(function (Builder $query) use ($date, $dateColumn, $periodStart, $periodEnd): void {
-                    $query->whereDate($dateColumn, $date)
-                        ->where('created_at', '>=', $periodStart)
-                        ->where('created_at', '<', $periodEnd);
-                })->orWhere(function (Builder $query) use ($dateColumn, $periodStartDate, $periodStart, $afterCutoffEnd): void {
-                    $query->whereDate($dateColumn, $periodStartDate)
-                        ->where('created_at', '>=', $periodStart)
-                        ->where('created_at', '<', $afterCutoffEnd);
-                });
-            });
-        };
-
-        $sales = $store->salesOrders()
-            ->where('paid_at', '>=', $periodStart)
-            ->where('paid_at', '<', $periodEnd)
-            ->where('paid_amount', '>', 0)
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS))
-            ->selectRaw('payment_method, SUM(paid_amount) as amount')
-            ->groupBy('payment_method')
-            ->pluck('amount', 'payment_method');
-
-        foreach ($sales as $method => $amount) {
-            $expected[$method] += (int) $amount;
-        }
-
-        $creditPaymentsQuery = CreditPayment::query()
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
-        $filterDateOnlyPayments($creditPaymentsQuery, 'paid_at');
-        $creditPayments = $creditPaymentsQuery
-            ->whereHas('order', fn ($query) => $query
-                ->where('store_id', $store->id)
-                ->where('payment_method', 'credit'))
-            ->selectRaw('payment_method, SUM(amount) as amount')
-            ->groupBy('payment_method')
-            ->pluck('amount', 'payment_method');
-
-        foreach ($creditPayments as $method => $amount) {
-            $expected[$method] += (int) $amount;
-        }
-
-        $b2bPaymentsQuery = B2bPayment::query()
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
-        $filterDateOnlyPayments($b2bPaymentsQuery, 'paid_at');
-        $b2bPayments = $b2bPaymentsQuery
-            ->whereHas('document', fn ($query) => $query
-                ->where('store_id', $store->id)
-                ->where('type', 'invoice'))
-            ->selectRaw('payment_method, SUM(amount) as amount')
-            ->groupBy('payment_method')
-            ->pluck('amount', 'payment_method');
-
-        foreach ($b2bPayments as $method => $amount) {
-            $expected[$method] += (int) $amount;
-        }
-
-        $courierSettlementsQuery = DeliverySettlement::query()
-            ->where('store_id', $store->id)
-            ->whereIn('payment_method', array_keys(self::PAYMENT_METHODS));
-        $filterDateOnlyPayments($courierSettlementsQuery, 'settled_at');
-        $courierSettlements = $courierSettlementsQuery
-            ->selectRaw('payment_method, SUM(amount) as amount')
-            ->groupBy('payment_method')
-            ->pluck('amount', 'payment_method');
-
-        foreach ($courierSettlements as $method => $amount) {
-            $expected[$method] += (int) $amount;
-        }
-
-        return $expected;
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function refundAmounts(Store $store, string $date, CashClosingSchedule $cashClosingSchedule): array
-    {
-        $refunds = array_fill_keys(array_keys(self::PAYMENT_METHODS), 0);
-        $period = $cashClosingSchedule->period($store, $date);
-        $periodStart = $period['start']->setTimezone('UTC')->format('Y-m-d H:i:s');
-        $periodEnd = $period['end']->setTimezone('UTC')->format('Y-m-d H:i:s');
-        $refunds['cash'] = (int) $store->salesReturns()
-            ->where('processed_at', '>=', $periodStart)
-            ->where('processed_at', '<', $periodEnd)
-            ->sum('cash_refund_amount');
-
-        return $refunds;
     }
 
     private function boutique(Request $request)

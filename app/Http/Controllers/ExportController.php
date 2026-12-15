@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\Store;
 use App\Models\SubscriptionPlan;
+use App\Services\StoreRoleAccess;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,10 +20,14 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ExportController extends Controller
 {
-    public function download(Request $request, string $resource, string $format): Response|BinaryFileResponse
-    {
+    public function download(
+        Request $request,
+        StoreRoleAccess $roles,
+        string $resource,
+        string $format,
+    ): Response|BinaryFileResponse {
         abort_unless(in_array($format, ['pdf', 'xlsx', 'docx'], true), 404);
-        $rows = $this->rows($request, $resource);
+        $rows = $this->rows($request, $resource, $roles);
         $filename = $resource.'-'.now()->format('Y-m-d');
 
         if ($format === 'pdf') {
@@ -53,7 +58,7 @@ class ExportController extends Controller
     /**
      * @return array<int, array<int, mixed>>
      */
-    private function rows(Request $request, string $resource): array
+    private function rows(Request $request, string $resource, StoreRoleAccess $roles): array
     {
         if ($resource === 'merchants') {
             abort_unless($request->user()->isSuperAdmin(), 403);
@@ -72,6 +77,16 @@ class ExportController extends Controller
         }
 
         $store = $request->user()->currentStore();
+        $module = match ($resource) {
+            'products' => 'stock',
+            'customers' => 'crm',
+            'orders' => 'pos',
+            'billing' => 'invoice',
+            'delivery' => 'delivery',
+            default => abort(404),
+        };
+        abort_unless($roles->canAccessModule($request->user(), $store, $module), 403);
+        abort_unless($store->hasModuleAccess($module), 403);
         $data = match ($resource) {
             'products' => $store->products()->with('components')->latest()->get()->map(fn (Product $product): array => [$product->name, $product->sku, $product->category, $product->availableStock(), $product->unit_price])->prepend(['Produit', 'SKU', 'Catégorie', 'Stock', 'Prix'])->all(),
             'customers' => $store->customers()->latest()->get()->map(fn (Customer $customer): array => [$customer->name, $customer->email, $customer->phone, $customer->segment])->prepend(['Client', 'Email', 'Téléphone', 'Segment'])->all(),

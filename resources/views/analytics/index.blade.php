@@ -16,11 +16,15 @@
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header class="mb-7 flex flex-wrap items-end justify-between gap-5">
             <div>
-                <p class="text-sm font-semibold text-cyan-700">{{ $store->name }} <span class="px-1 text-slate-300">/</span> Pilotage</p>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">{{ $store->name }} <span class="px-1 text-slate-300">/</span> Pilotage</p>
                 <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vue d’ensemble</h1>
-                <p class="mt-2 text-sm text-slate-500">Les indicateurs essentiels pour comprendre votre activité et décider quoi faire ensuite.</p>
+                <p class="mt-2 text-sm text-slate-600">Suivez la performance de votre boutique et repérez rapidement les priorités.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ route('accounting.index') }}" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-cyan-200 hover:text-cyan-800">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-3 3 2 5-6"/></svg>
+                    Comptabilité
+                </a>
                 @include('partials.export-actions', ['resource' => 'orders'])
                 <form method="GET" class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
                     <label for="period" class="sr-only">Période d’analyse</label>
@@ -33,17 +37,20 @@
             </div>
         </header>
 
-        <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
+        <div class="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-white px-5 py-4 shadow-sm">
             <div class="flex items-center gap-3">
-                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-blue-700 shadow-sm ring-1 ring-blue-100">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
                 </span>
                 <div>
-                    <p class="text-sm font-semibold text-slate-800">{{ $from->format('d/m/Y') }} – {{ $to->format('d/m/Y') }}</p>
-                    <p class="text-xs text-slate-500">{{ $periodLabel }} · Comparaison avec la période précédente</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Période analysée</p>
+                    <p class="mt-0.5 text-sm font-bold text-slate-900">{{ $from->format('d/m/Y') }} – {{ $to->format('d/m/Y') }}</p>
                 </div>
             </div>
-            <p class="text-xs font-medium text-slate-500">Données mises à jour à {{ $to->format('H:i') }}</p>
+            <p class="text-xs font-medium text-slate-600">
+                {{ $periodLabel }} <span class="px-1 text-slate-300">·</span>
+                Comparaison : {{ $previousFrom->format('d/m/Y') }} – {{ $previousTo->format('d/m/Y') }}
+            </p>
         </div>
 
         @if (session('status'))
@@ -53,32 +60,16 @@
             <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>
         @endif
 
-        <section class="mb-7">
-            <div class="mb-4">
-                <h2 class="text-xl font-bold text-slate-950">Rapports détaillés</h2>
-                <p class="mt-1 text-sm text-slate-500">Explorez chaque indicateur avec ses données et filtres dédiés.</p>
+        <section aria-labelledby="key-metrics-heading" class="mb-6">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <h2 id="key-metrics-heading" class="text-lg font-bold text-slate-950">Indicateurs clés</h2>
+                    <p class="mt-1 text-sm text-slate-500">Synthèse de votre activité pour la période sélectionnée.</p>
+                </div>
+                <span class="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500">Comparaison incluse</span>
             </div>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                @foreach ([
-                    ['sales', 'Ventes', 'Commandes, chiffre d’affaires et encaissements.', 'text-cyan-700'],
-                    ['stock', 'Stock', 'Disponibilités, valeur, alertes et mouvements.', 'text-amber-700'],
-                    ['customers', 'Clients', 'Activité d’achat, fidélité et nouveaux clients.', 'text-indigo-700'],
-                    ['expenses', 'Dépenses', 'Détail des frais et répartition par catégorie.', 'text-rose-700'],
-                    ['profit', 'Rentabilité', 'Marge brute, bénéfice net et seuil de rentabilité.', 'text-emerald-700'],
-                    ['payments', 'Paiements', 'Modes de règlement, crédits et soldes à recevoir.', 'text-violet-700'],
-                    ['returns', 'Retours', 'Remboursements, dettes réduites et avoirs émis.', 'text-orange-700'],
-                    ['products', 'Produits', 'Classement des références par ventes et marge.', 'text-sky-700'],
-                ] as [$reportKey, $reportName, $reportDescription, $reportColor])
-                    <a href="{{ route('analytics.reports.show', ['report' => $reportKey, 'period' => $period]) }}" class="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md">
-                        <span class="text-sm font-bold {{ $reportColor }}">{{ $reportName }} <span aria-hidden="true" class="transition group-hover:translate-x-0.5">→</span></span>
-                        <span class="mt-1.5 block text-xs leading-5 text-slate-500">{{ $reportDescription }}</span>
-                    </a>
-                @endforeach
-            </div>
-        </section>
-
-        <section aria-label="Indicateurs de ventes" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <article class="rounded-2xl border border-slate-200 border-l-4 border-l-cyan-500 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-sm font-medium text-slate-500">Chiffre d’affaires net</p>
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
@@ -95,7 +86,7 @@
                 </p>
             </article>
 
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article class="rounded-2xl border border-slate-200 border-l-4 border-l-violet-500 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-sm font-medium text-slate-500">Ventes enregistrées</p>
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
@@ -112,7 +103,7 @@
                 </p>
             </article>
 
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article class="rounded-2xl border border-slate-200 border-l-4 border-l-blue-500 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-sm font-medium text-slate-500">Panier moyen</p>
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
@@ -123,7 +114,7 @@
                 <p class="mt-2 text-xs text-slate-500">CA net moyen par vente</p>
             </article>
 
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article class="rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-sm font-medium text-slate-500">Marge nette estimée</p>
                     <span @class(['flex h-9 w-9 items-center justify-center rounded-xl', 'bg-emerald-50 text-emerald-700' => $netMargin >= 0, 'bg-red-50 text-red-700' => $netMargin < 0])>
@@ -134,7 +125,7 @@
                 <p class="mt-2 text-xs text-slate-500">Marge brute moins dépenses déclarées</p>
             </article>
 
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article class="rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <p class="text-sm font-medium text-slate-500">À réapprovisionner</p>
                     <span @class(['flex h-9 w-9 items-center justify-center rounded-xl', 'bg-amber-50 text-amber-700' => $lowStockCount > 0, 'bg-slate-100 text-slate-500' => $lowStockCount === 0])>
@@ -144,6 +135,7 @@
                 <p class="mt-4 text-2xl font-bold tracking-tight text-slate-950">{{ number_format($lowStockCount, 0, ',', ' ') }} <span class="text-sm font-semibold text-slate-500">références</span></p>
                 <a href="{{ route('inventory.index', ['stock' => 'low']) }}" class="mt-2 inline-flex text-xs font-semibold text-cyan-700 hover:text-cyan-900">Voir le stock à réapprovisionner <span aria-hidden="true">→</span></a>
             </article>
+            </div>
         </section>
 
         <section class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
@@ -408,7 +400,7 @@
                                     <td class="px-2 py-3 text-right font-semibold text-slate-800">{{ number_format($expense->amount, 0, ',', ' ') }}</td>
                                     <td class="px-2 py-3 text-right">
                                         <form method="POST" action="{{ route('analytics.expenses.destroy', $expense) }}">@csrf @method('DELETE')
-                                            <button class="font-semibold text-red-600 hover:text-red-800">Supprimer</button>
+                                            <button class="font-semibold text-red-600 hover:text-red-800">{{ $canDeleteImmediately ? 'Supprimer' : 'Demander la suppression' }}</button>
                                         </form>
                                     </td>
                                 </tr>
@@ -441,6 +433,33 @@
                     <button class="mt-1 rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">Enregistrer la dépense</button>
                 </div>
             </form>
+        </section>
+
+        <section class="mt-8">
+            <div class="mb-4">
+                <h2 class="text-lg font-bold text-slate-950">Explorer les rapports</h2>
+                <p class="mt-1 text-sm text-slate-500">Accédez aux analyses détaillées par activité.</p>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach ([
+                    ['sales', 'Ventes', 'Commandes, chiffre d’affaires et encaissements.', 'text-cyan-700'],
+                    ['stock', 'Stock', 'Disponibilités, valeur, alertes et mouvements.', 'text-amber-700'],
+                    ['customers', 'Clients', 'Activité d’achat, fidélité et nouveaux clients.', 'text-indigo-700'],
+                    ['expenses', 'Dépenses', 'Détail des frais et répartition par catégorie.', 'text-rose-700'],
+                    ['profit', 'Rentabilité', 'Marge brute, bénéfice net et seuil de rentabilité.', 'text-emerald-700'],
+                    ['payments', 'Paiements', 'Modes de règlement, crédits et soldes à recevoir.', 'text-violet-700'],
+                    ['returns', 'Retours', 'Remboursements, dettes réduites et avoirs émis.', 'text-orange-700'],
+                    ['products', 'Produits', 'Classement des références par ventes et marge.', 'text-sky-700'],
+                ] as [$reportKey, $reportName, $reportDescription, $reportColor])
+                    <a href="{{ route('analytics.reports.show', ['report' => $reportKey, 'period' => $period]) }}" class="group flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md">
+                        <span>
+                            <span class="text-sm font-bold {{ $reportColor }}">{{ $reportName }}</span>
+                            <span class="mt-1.5 block text-xs leading-5 text-slate-500">{{ $reportDescription }}</span>
+                        </span>
+                        <span class="mt-0.5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-cyan-700" aria-hidden="true">→</span>
+                    </a>
+                @endforeach
+            </div>
         </section>
 
     </main>

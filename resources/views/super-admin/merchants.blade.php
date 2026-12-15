@@ -2,26 +2,45 @@
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Marchands · Super Admin</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">@include('super-admin.partials.nav')
-<main class="super-admin-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Comptes marchands</p><h1 class="mt-2 text-3xl font-bold">Répertoire global des boutiques</h1><div class="mt-4">@include('partials.export-actions', ['resource' => 'merchants'])</div></header>
-@if(session('status'))<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>@endif
-@if(session('error'))<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>@endif
-@if($errors->any())<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
-<form method="GET" action="{{ route('super-admin.merchants') }}" class="flex flex-wrap gap-3"><label class="sr-only" for="merchant-search">Rechercher un marchand</label><input id="merchant-search" name="search" value="{{ request('search') }}" placeholder="Boutique, responsable ou email..." class="w-full max-w-md rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><button type="submit" class="rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-700">Rechercher</button>@if(request()->filled('search'))<a href="{{ route('super-admin.merchants') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Réinitialiser</a>@endif</form>
-<section id="creation-marchand" class="scroll-mt-24 rounded-2xl border border-cyan-200 bg-cyan-50 p-6">
-    <h2 class="text-xl font-bold text-slate-950">Créer un compte marchand</h2>
+<main class="super-admin-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+<header class="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+    <div><p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Comptes marchands</p><h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Répertoire des boutiques</h1><p class="mt-2 text-sm text-slate-600">Gérez les comptes, les forfaits et l’accès des marchands.</p></div>
+    <div class="flex flex-wrap items-center gap-3"><span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ $merchants->total() }} boutique(s)</span>@include('partials.export-actions', ['resource' => 'merchants'])</div>
+</header>
+@if(session('status'))<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{{ session('status') }}</div>@endif
+@if(session('error'))<div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ session('error') }}</div>@endif
+@if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ $errors->first() }}</div>@endif
+<form method="GET" action="{{ route('super-admin.merchants') }}" class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <label class="sr-only" for="merchant-search">Rechercher un marchand</label>
+    <div class="relative min-w-0 flex-1 sm:max-w-lg">
+        <svg class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
+        <input id="merchant-search" name="search" value="{{ request('search') }}" placeholder="Boutique, responsable ou e-mail…" class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm">
+    </div>
+    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">Rechercher</button>
+    @if(request()->filled('search'))
+        <a href="{{ route('super-admin.merchants') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Effacer la recherche</a>
+    @endif
+</form>
+<section id="creation-marchand" class="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+    <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Nouvelle boutique</p>
+    <h2 class="mt-1 text-xl font-bold text-slate-950">Créer un compte marchand</h2>
     <p class="mt-1 text-sm text-slate-600">La création ne déclenche pas d’essai. Le marchand pourra le demander depuis son espace ; vous validerez ensuite la demande.</p>
-    <form method="POST" action="{{ route('super-admin.merchants.store') }}" class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+    <form method="POST" action="{{ route('super-admin.merchants.store') }}" class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         @csrf
-        <input name="name" required value="{{ old('name') }}" placeholder="Nom du responsable" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
-        <input name="email" required type="email" value="{{ old('email') }}" placeholder="Email de connexion" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
-        <input name="password" required type="password" minlength="8" placeholder="Mot de passe temporaire" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
-        <input name="store_name" required value="{{ old('store_name') }}" placeholder="Nom de la boutique" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
-        <button class="min-w-0 rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-cyan-700">Créer le compte marchand</button>
+        <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Responsable<input name="name" required value="{{ old('name') }}" placeholder="Nom du responsable" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal text-slate-900"></label>
+        <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Adresse e-mail<input name="email" required type="email" value="{{ old('email') }}" placeholder="Email de connexion" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal text-slate-900"></label>
+        <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Mot de passe temporaire<input name="password" required type="password" minlength="8" placeholder="8 caractères minimum" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal text-slate-900"></label>
+        <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Nom de la boutique<input name="store_name" required value="{{ old('store_name') }}" placeholder="Nom de la boutique" class="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-normal text-slate-900"></label>
+        <div class="flex items-end"><button class="min-w-0 w-full rounded-xl bg-cyan-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-cyan-800">Créer le compte marchand</button></div>
     </form>
 </section>
-<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+<div class="flex flex-wrap items-end justify-between gap-2">
+    <div><h2 class="text-lg font-bold text-slate-950">Boutiques enregistrées</h2><p class="mt-1 text-sm text-slate-500">Consultez et gérez les accès des marchands.</p></div>
+    <span class="text-xs text-slate-500">Page {{ $merchants->currentPage() }} sur {{ max(1, $merchants->lastPage()) }}</span>
+</div>
+<div class="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm">
     <table class="w-full min-w-[1100px] text-left text-sm">
-        <thead class="border-b bg-slate-50 text-xs uppercase text-slate-500">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
             <tr>
                 <th class="px-5 py-4">Boutique</th>
                 <th class="px-5 py-4">Propriétaire</th>
@@ -33,8 +52,8 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
             @forelse($merchants as $store)
-                <tr>
-                    <td class="px-5 py-4 font-semibold">{{ $store->name }}</td>
+                <tr class="transition hover:bg-slate-50">
+                    <td class="px-5 py-4 font-semibold text-slate-900">{{ $store->name }}</td>
                     <td class="px-5 py-4">{{ $store->user?->email }}</td>
                     <td class="px-5 py-4">
                         <form method="POST" action="{{ route('super-admin.merchants.plan', $store) }}">
@@ -55,7 +74,7 @@
                     </td>
                     <td class="px-5 py-4 text-slate-500">{{ $store->created_at->format('d/m/Y') }}</td>
                     <td class="px-5 py-4">
-                        <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $store->status === 'pending' ? 'bg-amber-100 text-amber-700' : ($store->hasActiveSubscription() ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') }}">
+                        <span class="rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {{ $store->status === 'pending' ? 'bg-amber-50 text-amber-800 ring-amber-600/20' : ($store->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/20' : 'bg-rose-50 text-rose-800 ring-rose-600/20') }}">
                             {{ $store->status === 'pending' ? 'En attente' : ($store->hasActiveSubscription() ? 'Autorisé' : 'Bloqué') }}
                         </span>
                     </td>
@@ -96,13 +115,13 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="px-5 py-8 text-center text-slate-500">Aucun marchand trouvé.</td>
+                    <td colspan="6" class="px-5 py-12 text-center"><p class="font-semibold text-slate-800">Aucun marchand trouvé</p><p class="mt-1 text-sm text-slate-500">Essayez une autre recherche ou créez un nouveau compte.</p></td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 </div>
-{{ $merchants->links() }}
+<div class="pt-1">{{ $merchants->links() }}</div>
 </main>
 </body>
 </html>

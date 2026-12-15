@@ -1,5 +1,10 @@
 @php
     $store = auth()->user()->currentStore();
+    $roleAccess = app(\App\Services\StoreRoleAccess::class);
+    $isStoreOwner = $roleAccess->isOwner(auth()->user(), $store);
+    $pendingActionCount = $isStoreOwner
+        ? $store->actionRequests()->where('status', 'pending')->count()
+        : 0;
     $navigationItems = [
         ['label' => 'Accueil', 'route' => 'accueil', 'pattern' => 'accueil', 'module' => null, 'icon' => 'home'],
         ['label' => 'Stocks', 'route' => 'inventory.index', 'pattern' => 'inventory.*', 'module' => 'stock', 'icon' => 'stock'],
@@ -10,9 +15,9 @@
         ['label' => 'Facturation', 'route' => 'billing.index', 'pattern' => 'billing.*', 'module' => 'invoice', 'icon' => 'invoice'],
         ['label' => 'E-commerce', 'route' => 'ecommerce.index', 'pattern' => 'ecommerce.*', 'module' => 'shop', 'icon' => 'shop'],
         ['label' => 'Copilot IA', 'route' => 'copilot.index', 'pattern' => 'copilot.*', 'module' => 'copilot', 'icon' => 'sparkles', 'ai' => true],
-        ['label' => 'Forfait', 'route' => 'subscription.index', 'pattern' => 'subscription.*', 'module' => null, 'icon' => 'invoice'],
-        ['label' => 'Messages', 'route' => 'merchant-messages.index', 'pattern' => 'merchant-messages.*', 'module' => null, 'icon' => 'messages'],
-        ['label' => 'Paramètres', 'route' => 'settings', 'pattern' => 'settings*', 'module' => null, 'icon' => 'settings'],
+        ['label' => 'Forfait', 'route' => 'subscription.index', 'pattern' => 'subscription.*', 'module' => null, 'icon' => 'invoice', 'owner_only' => true],
+        ['label' => 'Messages', 'route' => 'merchant-messages.index', 'pattern' => 'merchant-messages.*', 'module' => null, 'icon' => 'messages', 'owner_only' => true],
+        ['label' => 'Paramètres', 'route' => 'settings', 'pattern' => 'settings*', 'module' => null, 'icon' => 'settings', 'owner_only' => true],
     ];
 @endphp
 
@@ -35,8 +40,10 @@
             @foreach ($navigationItems as $item)
                 @php($active = request()->routeIs($item['pattern']))
                 @php($moduleEnabled = $item['module'] === null || $store->hasModuleAccess($item['module']))
+                @php($roleEnabled = $item['module'] === null || $roleAccess->canAccessModule(auth()->user(), $store, $item['module']))
+                @php($ownerEnabled = ! ($item['owner_only'] ?? false) || $isStoreOwner)
                 @php($aiEnabled = ! (($item['ai'] ?? false) && ! $store->subscriptionPlan?->ai_included))
-                @if (! $moduleEnabled || ! $aiEnabled)
+                @if (! $moduleEnabled || ! $roleEnabled || ! $ownerEnabled || ! $aiEnabled)
                     <span class="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-400" title="{{ $item['label'] }}">
                         @include('partials.nav-icon', ['icon' => $item['icon']])
                         <span>{{ $item['label'] }}</span>
@@ -50,6 +57,9 @@
                     ]) @if ($active) aria-current="page" @endif>
                         @include('partials.nav-icon', ['icon' => $item['icon'], 'active' => $active])
                         <span>{{ $item['label'] }}</span>
+                        @if ($item['route'] === 'settings' && $pendingActionCount > 0)
+                            <span class="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{{ $pendingActionCount }}</span>
+                        @endif
                     </a>
                 @endif
             @endforeach
@@ -63,6 +73,7 @@
                 <span class="ml-auto h-2 w-2 rounded-full bg-cyan-500"></span>
             @endif
         </a>
+        @if ($isStoreOwner)
         <a href="{{ route('settings') }}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-950 text-xs font-bold text-white">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
             <span class="min-w-0">
@@ -70,6 +81,15 @@
                 <span class="block text-xs text-slate-500">Mon compte</span>
             </span>
         </a>
+        @else
+        <div class="mt-1 flex items-center gap-3 px-3 py-2.5">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-950 text-xs font-bold text-white">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-slate-800">{{ auth()->user()->name }}</span>
+                <span class="block text-xs text-slate-500">{{ $roleAccess->roleLabel(auth()->user()->role) }}</span>
+            </span>
+        </div>
+        @endif
         @if (auth()->user()->isSuperAdmin())
             <a href="{{ route('super-admin.index') }}" class="mt-1 block rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Super administration</a>
         @endif
@@ -103,8 +123,10 @@
                         @foreach ($navigationItems as $item)
                             @php($active = request()->routeIs($item['pattern']))
                             @php($moduleEnabled = $item['module'] === null || $store->hasModuleAccess($item['module']))
+                            @php($roleEnabled = $item['module'] === null || $roleAccess->canAccessModule(auth()->user(), $store, $item['module']))
+                            @php($ownerEnabled = ! ($item['owner_only'] ?? false) || $isStoreOwner)
                             @php($aiEnabled = ! (($item['ai'] ?? false) && ! $store->subscriptionPlan?->ai_included))
-                            @if (! $moduleEnabled || ! $aiEnabled)
+                            @if (! $moduleEnabled || ! $roleEnabled || ! $ownerEnabled || ! $aiEnabled)
                                 <span class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-400">
                                     @include('partials.nav-icon', ['icon' => $item['icon']])
                                     {{ $item['label'] }}
@@ -117,6 +139,9 @@
                                 ])>
                                     @include('partials.nav-icon', ['icon' => $item['icon'], 'active' => $active])
                                     {{ $item['label'] }}
+                                    @if ($item['route'] === 'settings' && $pendingActionCount > 0)
+                                        <span class="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{{ $pendingActionCount }}</span>
+                                    @endif
                                 </a>
                             @endif
                         @endforeach

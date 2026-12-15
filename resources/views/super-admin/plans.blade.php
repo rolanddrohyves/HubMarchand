@@ -3,17 +3,21 @@
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Forfaits · Super Admin</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">@include('super-admin.partials.nav')
 @php($availableModules = ['stock' => 'Stocks', 'pos' => 'Caisse', 'analytics' => 'Analytique', 'shop' => 'E-commerce', 'crm' => 'Clients & B2B', 'delivery' => 'Livraisons', 'invoice' => 'Facturation B2B', 'copilot' => 'Copilot IA'])
-<main class="super-admin-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"><header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Monétisation</p><h1 class="mt-2 text-3xl font-bold">Forfaits et abonnements</h1><div class="mt-4">@include('partials.export-actions', ['resource' => 'plans'])</div></header>
+<main class="super-admin-main mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+<header class="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+    <div><p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Monétisation</p><h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Forfaits et abonnements</h1><p class="mt-2 text-sm text-slate-600">Configurez les offres et consultez les boutiques qui les utilisent.</p></div>
+    @include('partials.export-actions', ['resource' => 'plans'])
+</header>
 @if(session('status'))<div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>@endif
 @if(session('error'))<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>@endif
-<div class="grid gap-6 lg:grid-cols-[380px_1fr]">
-    <form method="POST" action="{{ route('super-admin.plans.store') }}" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+<div class="grid gap-6 lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.4fr)]">
+    <form method="POST" action="{{ route('super-admin.plans.store') }}" class="h-fit rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         @csrf
         <h2 class="text-xl font-bold">Créer un forfait</h2>
         <p class="mt-1 text-sm text-slate-500">Configurez les tarifs et les moyens de paiement acceptés.</p>
         <p class="mt-1 text-xs text-slate-500">La limite concerne les produits actifs. Les produits inactifs et leurs données sont conservés.</p>
         <div class="mt-5 space-y-3">
-            <input name="name" required value="{{ old('name', 'Essentiel') }}" placeholder="Nom du forfait" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm">
+            <label class="block text-xs font-semibold text-slate-600">Nom du forfait<input name="name" required value="{{ old('name', 'Essentiel') }}" placeholder="Ex. Essentiel" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm font-normal text-slate-900"></label>
             <label class="block text-xs font-semibold text-slate-600">Prix mensuel (FCFA)<input name="monthly_price" required type="number" min="0" value="{{ old('monthly_price', 5000) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm"></label>
             <label class="block text-xs font-semibold text-slate-600">Prix annuel (FCFA)<input name="annual_price" required type="number" min="0" value="{{ old('annual_price', 50000) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm"></label>
             <label class="block text-xs font-semibold text-slate-600">Produits actifs maximum <span class="font-normal text-slate-400">(vide = illimité)</span><input name="product_limit" type="number" min="1" value="{{ old('product_limit', 100) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm"></label>
@@ -24,9 +28,11 @@
             <button class="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white">Créer le forfait</button>
         </div>
     </form>
+    <section class="space-y-4" aria-label="Forfaits disponibles">
+    <div class="flex flex-wrap items-end justify-between gap-2"><div><h2 class="text-lg font-bold text-slate-950">Forfaits existants</h2><p class="mt-1 text-sm text-slate-500">Tarifs, options et attribution aux boutiques.</p></div><span class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{{ $plans->count() }} forfait(s)</span></div>
     <div class="grid gap-4 sm:grid-cols-2">
         @forelse($plans as $plan)
-            <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div class="flex items-start justify-between gap-3"><div><h2 class="text-xl font-bold">{{ $plan->name }}</h2><p class="mt-1 text-xs text-slate-500">{{ $plan->stores_count }} boutique(s) rattachée(s)</p></div><span class="rounded-full bg-cyan-50 px-2 py-1 text-xs font-semibold text-cyan-700">{{ $plan->is_active ? 'Actif' : 'Inactif' }}</span></div>
                 <p class="mt-3 text-2xl font-bold text-cyan-700">{{ number_format($plan->monthly_price, 0, ',', ' ') }} <span class="text-sm font-normal text-slate-500">FCFA / mois</span></p>
                 <p class="mt-1 text-lg font-bold text-slate-800">{{ number_format($plan->annual_price ?? 0, 0, ',', ' ') }} <span class="text-sm font-normal text-slate-500">FCFA / an</span></p>
@@ -37,9 +43,10 @@
                 <form method="POST" action="{{ route('super-admin.plans.destroy', $plan) }}" class="mt-3" onsubmit="return confirm('Supprimer ce forfait ?')">@csrf @method('DELETE')<button @disabled($plan->stores_count > 0) class="text-sm font-semibold {{ $plan->stores_count > 0 ? 'cursor-not-allowed text-slate-400' : 'text-red-700 hover:text-red-900' }}" title="{{ $plan->stores_count > 0 ? 'Ce forfait est encore attribué.' : 'Supprimer le forfait' }}">Supprimer</button></form>
             </article>
         @empty
-            <p class="text-sm text-slate-500">Créez votre premier forfait.</p>
+            <div class="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:col-span-2"><p class="font-semibold text-slate-800">Aucun forfait configuré</p><p class="mt-1 text-sm text-slate-500">Créez votre première offre avec le formulaire.</p></div>
         @endforelse
     </div>
+    </section>
 </div>
 </main>
 </body>

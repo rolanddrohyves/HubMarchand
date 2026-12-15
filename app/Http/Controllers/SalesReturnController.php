@@ -7,7 +7,6 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesReturnItem;
 use App\Models\Store;
-use App\Services\CashClosingSchedule;
 use App\Services\ProductStockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +21,6 @@ class SalesReturnController extends Controller
         Request $request,
         SalesOrder $salesOrder,
         ProductStockService $productStockService,
-        CashClosingSchedule $cashClosingSchedule,
     ): RedirectResponse {
         $store = $request->user()->currentStore();
         abort_unless($salesOrder->store_id === $store->id, 404);
@@ -47,9 +45,8 @@ class SalesReturnController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($request, $store, $salesOrder, $validated, $productStockService, $cashClosingSchedule): void {
+        DB::transaction(function () use ($request, $store, $salesOrder, $validated, $productStockService): void {
             $store = Store::query()->lockForUpdate()->findOrFail($store->id);
-            $cashClosingSchedule->assertCanRecord($store);
             $order = SalesOrder::query()
                 ->where('store_id', $store->id)
                 ->lockForUpdate()

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\SalesOrder;
 use App\Models\Store;
-use App\Services\CashClosingSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,10 +57,10 @@ class DeliveryController extends Controller
         return back()->with('status', 'Zone tarifaire ajoutée.');
     }
 
-    public function settle(Request $request, CashClosingSchedule $cashClosingSchedule): RedirectResponse
+    public function settle(Request $request): RedirectResponse
     {
         $store = $request->user()->currentStore();
-        $today = $cashClosingSchedule->now($store)->toDateString();
+        $today = now($store->timezone ?: config('app.timezone'))->toDateString();
         $validated = $request->validate([
             'courier_id' => ['required', Rule::exists('couriers', 'id')->where('store_id', $store->id)],
             'amount' => ['required', 'integer', 'min:1'],
@@ -69,9 +68,8 @@ class DeliveryController extends Controller
             'settled_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
-        DB::transaction(function () use ($store, $validated, $cashClosingSchedule): void {
+        DB::transaction(function () use ($store, $validated): void {
             $lockedStore = Store::query()->lockForUpdate()->findOrFail($store->id);
-            $cashClosingSchedule->assertCanRecord($lockedStore, $validated['settled_at']);
             $lockedStore->deliverySettlements()->create($validated);
         });
 

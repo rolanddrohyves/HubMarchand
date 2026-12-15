@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\StoreRoleAccess;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,15 +14,20 @@ use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
-    public function index(): View
+    public function index(StoreRoleAccess $roles): View
     {
         $store = request()->user()->currentStore();
 
         $members = $store->members()->where('id', '<>', request()->user()->id)->latest()->get();
+        $pendingActionRequests = $store->actionRequests()
+            ->with('requester')
+            ->where('status', 'pending')
+            ->latest()
+            ->get();
         $modules = $this->modules();
         $timezones = DateTimeZone::listIdentifiers(DateTimeZone::ALL);
 
-        return view('Settings.config', compact('store', 'members', 'modules', 'timezones'));
+        return view('Settings.config', compact('store', 'members', 'modules', 'timezones', 'pendingActionRequests', 'roles'));
     }
 
     public function update(Request $request): RedirectResponse
@@ -82,7 +88,7 @@ class SettingsController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', Rule::in(['admin', 'manager', 'seller'])],
+            'role' => ['required', Rule::in(['cashier', 'seller', 'stock_manager', 'supervisor'])],
         ]);
         $validated['password'] = Hash::make($validated['password']);
         $validated['store_id'] = $store->id;
@@ -93,10 +99,23 @@ class SettingsController extends Controller
 
     public function removeMember(Request $request, User $member): RedirectResponse
     {
-        abort_unless($member->store_id === $this->boutique($request)->id, 404);
+        $store = $this->boutique($request);
+        abort_unless($member->store_id === $store->id && $member->id !== $store->user_id, 404);
         $member->delete();
 
         return back()->with('status', 'Membre retiré de l’équipe.');
+    }
+
+    public function updateMemberRole(Request $request, User $member): RedirectResponse
+    {
+        $store = $this->boutique($request);
+        abort_unless($member->store_id === $store->id && $member->id !== $store->user_id, 404);
+        $validated = $request->validate([
+            'role' => ['required', Rule::in(['cashier', 'seller', 'stock_manager', 'supervisor'])],
+        ]);
+        $member->update($validated);
+
+        return back()->with('status', 'Rôle du membre mis à jour.');
     }
 
     private function boutique(Request $request)

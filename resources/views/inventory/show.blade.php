@@ -16,10 +16,10 @@
             </div>
             <div class="flex gap-2">
                 <button type="button" id="open-edit-product-modal" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-slate-50">Modifier</button>
-                <form method="POST" action="{{ route('inventory.products.destroy', $product) }}" onsubmit="return confirm('Voulez-vous vraiment supprimer ce produit ?');">
+                <form method="POST" action="{{ route('inventory.products.destroy', $product) }}" onsubmit="return confirm('{{ $canDeleteImmediately ? 'Voulez-vous vraiment supprimer ce produit ?' : 'Envoyer une demande de suppression au propriétaire ?' }}');">
                     @csrf
                     @method('DELETE')
-                    <button class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700">Supprimer</button>
+                    <button class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700">{{ $canDeleteImmediately ? 'Supprimer' : 'Demander la suppression' }}</button>
                 </form>
             </div>
         </div>

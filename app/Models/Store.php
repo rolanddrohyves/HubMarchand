@@ -39,7 +39,6 @@ class Store extends Model
         'country',
         'currency',
         'timezone',
-        'cash_closing_required_from',
         'date_format',
         'payment_methods',
         'enabled_modules',
@@ -68,7 +67,6 @@ class Store extends Model
             'trial_used_at' => 'datetime',
             'subscription_expired_notified_at' => 'datetime',
             'free_plan_used_at' => 'datetime',
-            'cash_closing_required_from' => 'date',
         ];
     }
 
@@ -102,6 +100,16 @@ class Store extends Model
         return $this->hasMany(Expense::class);
     }
 
+    public function accountingEntries(): HasMany
+    {
+        return $this->hasMany(AccountingEntry::class);
+    }
+
+    public function actionRequests(): HasMany
+    {
+        return $this->hasMany(StoreActionRequest::class);
+    }
+
     public function customers(): HasMany
     {
         return $this->hasMany(Customer::class);
@@ -130,11 +138,6 @@ class Store extends Model
     public function b2bDocuments(): HasMany
     {
         return $this->hasMany(B2bDocument::class);
-    }
-
-    public function cashClosings(): HasMany
-    {
-        return $this->hasMany(CashClosing::class);
     }
 
     public function salesReturns(): HasMany

@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureAiAccess;
 use App\Http\Middleware\EnsureMerchantSubscription;
 use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\EnsurePlatformAvailable;
+use App\Http\Middleware\EnsureStoreOwner;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'merchant-subscription' => EnsureMerchantSubscription::class,
             'ai-access' => EnsureAiAccess::class,
             'module' => EnsureModuleAccess::class,
+            'store-owner' => EnsureStoreOwner::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

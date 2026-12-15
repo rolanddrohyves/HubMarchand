@@ -16,7 +16,6 @@
             <p class="mt-1 text-slate-600">{{ $store->name }} · sélection, négociation et encaissement.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('pos.closings.show') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-cyan-200 hover:text-cyan-800">Clôture de caisse</a>
             @include('partials.export-actions', ['resource' => 'orders'])
         </div>
     </div>

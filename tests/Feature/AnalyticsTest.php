@@ -74,7 +74,7 @@ test('analytics dashboard calculates KPIs and product performance for a selected
         ->assertSee('Unités en stock')
         ->assertSee('16 000')
         ->assertSee('1 référence(s) au seuil minimum ou en dessous')
-        ->assertSee('Rapports détaillés')
+        ->assertSee('Explorer les rapports')
         ->assertSee(route('analytics.reports.show', ['report' => 'sales', 'period' => 'day']));
 });
 
