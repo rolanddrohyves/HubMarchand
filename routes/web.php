@@ -23,6 +23,7 @@ use App\Http\Controllers\StoreActionRequestController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\SuperAdminMessageController;
+use App\Http\Controllers\SuperAdminProductDeletionRequestController;
 use App\Http\Controllers\SuperAdminSubscriptionController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -72,6 +73,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/marchands', [SuperAdminController::class, 'merchants'])->name('merchants');
         Route::post('/marchands', [SuperAdminController::class, 'storeMerchant'])->name('merchants.store');
         Route::get('/marchands/{store}', [SuperAdminController::class, 'showMerchant'])->name('merchants.show');
+        Route::get('/demandes-suppression-articles', [SuperAdminProductDeletionRequestController::class, 'index'])->name('product-deletion-requests');
+        Route::post('/demandes-suppression-articles/{actionRequest}/approuver', [SuperAdminProductDeletionRequestController::class, 'approve'])->name('product-deletion-requests.approve');
+        Route::post('/demandes-suppression-articles/{actionRequest}/refuser', [SuperAdminProductDeletionRequestController::class, 'reject'])->name('product-deletion-requests.reject');
         Route::get('/marchands/{store}/modifier', [SuperAdminController::class, 'editMerchant'])->name('merchants.edit');
         Route::put('/marchands/{store}', [SuperAdminController::class, 'updateMerchant'])->name('merchants.update');
         Route::delete('/marchands/{store}', [SuperAdminController::class, 'destroyMerchant'])->name('merchants.destroy');
@@ -146,6 +150,7 @@ Route::middleware('auth')->group(function () {
         });
         Route::middleware('module:stock')->group(function () {
             Route::get('/stocks', [InventoryController::class, 'index'])->name('inventory.index');
+            Route::get('/stocks/produits/recherche', [InventoryController::class, 'searchProducts'])->name('inventory.products.search');
             Route::post('/stocks/produits', [InventoryController::class, 'store'])->name('inventory.products.store');
             Route::get('/stocks/produits/{product}', [InventoryController::class, 'show'])->name('inventory.products.show');
             Route::put('/stocks/produits/{product}', [InventoryController::class, 'update'])->name('inventory.products.update');

@@ -7,21 +7,21 @@
         : 0;
     $navigationItems = [
         ['label' => 'Accueil', 'route' => 'accueil', 'pattern' => 'accueil', 'module' => null, 'icon' => 'home'],
-        ['label' => 'Stocks', 'route' => 'inventory.index', 'pattern' => 'inventory.*', 'module' => 'stock', 'icon' => 'stock'],
+        ['label' => 'Stock', 'route' => 'inventory.index', 'pattern' => 'inventory.*', 'module' => 'stock', 'icon' => 'stock'],
         ['label' => 'Caisse', 'route' => 'pos.index', 'pattern' => 'pos.*', 'module' => 'pos', 'icon' => 'pos'],
         ['label' => 'Clients', 'route' => 'customers.index', 'pattern' => 'customers.*', 'module' => 'crm', 'icon' => 'users'],
-        ['label' => 'Analytique', 'route' => 'analytics.index', 'pattern' => 'analytics.*', 'module' => 'analytics', 'icon' => 'chart'],
+        ['label' => 'Rapports', 'route' => 'analytics.index', 'pattern' => 'analytics.*', 'module' => 'analytics', 'icon' => 'chart'],
         ['label' => 'Livraisons', 'route' => 'delivery.index', 'pattern' => 'delivery.*', 'module' => 'delivery', 'icon' => 'delivery'],
         ['label' => 'Facturation', 'route' => 'billing.index', 'pattern' => 'billing.*', 'module' => 'invoice', 'icon' => 'invoice'],
-        ['label' => 'E-commerce', 'route' => 'ecommerce.index', 'pattern' => 'ecommerce.*', 'module' => 'shop', 'icon' => 'shop'],
-        ['label' => 'Copilot IA', 'route' => 'copilot.index', 'pattern' => 'copilot.*', 'module' => 'copilot', 'icon' => 'sparkles', 'ai' => true],
-        ['label' => 'Forfait', 'route' => 'subscription.index', 'pattern' => 'subscription.*', 'module' => null, 'icon' => 'invoice', 'owner_only' => true],
+        ['label' => 'Boutique en ligne', 'route' => 'ecommerce.index', 'pattern' => 'ecommerce.*', 'module' => 'shop', 'icon' => 'shop'],
+        ['label' => 'Assistant', 'route' => 'copilot.index', 'pattern' => 'copilot.*', 'module' => 'copilot', 'icon' => 'sparkles', 'ai' => true],
+        ['label' => 'Abonnement', 'route' => 'subscription.index', 'pattern' => 'subscription.*', 'module' => null, 'icon' => 'invoice', 'owner_only' => true],
         ['label' => 'Messages', 'route' => 'merchant-messages.index', 'pattern' => 'merchant-messages.*', 'module' => null, 'icon' => 'messages', 'owner_only' => true],
         ['label' => 'Paramètres', 'route' => 'settings', 'pattern' => 'settings*', 'module' => null, 'icon' => 'settings', 'owner_only' => true],
     ];
 @endphp
 
-<aside class="desktop-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex" aria-label="Navigation des modules" data-system-brand data-brand-primary="{{ $systemSettings->primary_color }}" data-brand-secondary="{{ $systemSettings->secondary_color }}" data-brand-accent="{{ $systemSettings->accent_color }}">
+<aside class="desktop-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex" aria-label="Navigation principale" data-system-brand data-brand-primary="{{ $systemSettings->primary_color }}" data-brand-secondary="{{ $systemSettings->secondary_color }}" data-brand-accent="{{ $systemSettings->accent_color }}">
     <div class="flex h-20 items-center border-b border-slate-100 px-5">
         <a href="{{ route('accueil') }}" class="flex min-w-0 items-center gap-3">
             @if ($store->logo_path)

@@ -15,6 +15,7 @@ class StoreActionRequest extends Model
         'subject_type',
         'subject_id',
         'subject_label',
+        'reason',
         'status',
         'reviewed_at',
     ];

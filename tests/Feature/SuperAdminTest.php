@@ -15,7 +15,9 @@ use App\Models\Store;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\ProductDeletionRequestedNotification;
 use App\Notifications\SubscriptionExpiredNotification;
+use Illuminate\Support\Facades\Mail;
 
 test('only super admins can access the platform panel', function () {
     $user = User::factory()->create();
@@ -207,6 +209,185 @@ test('super admins can view and edit a merchant', function () {
         ->and($merchant->fresh()->name)->toBe('Marchand Modifié');
 });
 
+test('super admins can approve merchant requests to remove products while preserving operation history', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    $merchant = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Téléphone reçu en troc',
+        'is_trade_item' => true,
+        'is_active' => true,
+        'is_published' => true,
+    ]);
+    $trade = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'transaction_type' => 'trade',
+        'trade_in_product_id' => $product->id,
+        'trade_in_name' => $product->name,
+        'trade_in_value' => 25000,
+    ]);
+    $sale = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'transaction_type' => 'sale',
+    ]);
+    $saleItem = SalesOrderItem::factory()->create([
+        'sales_order_id' => $sale->id,
+        'product_id' => $product->id,
+    ]);
+    $actionRequest = $store->actionRequests()->create([
+        'requested_by' => $merchant->id,
+        'action' => 'delete',
+        'subject_type' => 'product',
+        'subject_id' => $product->id,
+        'subject_label' => $product->name,
+        'reason' => 'Article reçu lors d’un échange terminé.',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.product-deletion-requests'))
+        ->assertOk()
+        ->assertSee($product->name)
+        ->assertSee($store->name)
+        ->assertSee($merchant->name)
+        ->assertSee($actionRequest->reason)
+        ->assertSee(route('super-admin.product-deletion-requests.approve', $actionRequest))
+        ->assertSee(route('super-admin.product-deletion-requests.reject', $actionRequest));
+
+    $response = $this->actingAs($admin)
+        ->post(route('super-admin.product-deletion-requests.approve', $actionRequest));
+
+    $response->assertRedirect(route('super-admin.product-deletion-requests'))
+        ->assertSessionHas('status', 'Demande approuvée. L’article a été retiré du catalogue et son historique est conservé.');
+    $this->assertSoftDeleted($product);
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'is_active' => false,
+        'is_published' => false,
+    ]);
+    $this->assertDatabaseHas('sales_orders', [
+        'id' => $trade->id,
+        'trade_in_product_id' => $product->id,
+    ]);
+    $this->assertDatabaseHas('sales_order_items', [
+        'id' => $saleItem->id,
+        'product_id' => $product->id,
+    ]);
+    expect($trade->fresh()->tradeInProduct->name)->toBe($product->name)
+        ->and($saleItem->fresh()->product->name)->toBe($product->name);
+    expect($actionRequest->fresh()->status)->toBe('approved')
+        ->and($actionRequest->fresh()->reviewed_by)->toBe($admin->id);
+    $this->assertDatabaseHas('platform_audit_logs', [
+        'actor_id' => $admin->id,
+        'store_id' => $store->id,
+        'action' => 'product.deleted_with_history',
+        'description' => 'Produit '.$product->name.' — motif : Article reçu lors d’un échange terminé.',
+    ]);
+});
+
+test('super admins can reject a merchant product deletion request without changing the product', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    $merchant = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'transaction_type' => 'trade',
+        'trade_in_product_id' => $product->id,
+    ]);
+    $actionRequest = $store->actionRequests()->create([
+        'requested_by' => $merchant->id,
+        'action' => 'delete',
+        'subject_type' => 'product',
+        'subject_id' => $product->id,
+        'subject_label' => $product->name,
+        'reason' => 'Produit devenu obsolète.',
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('super-admin.product-deletion-requests.reject', $actionRequest))
+        ->assertRedirect(route('super-admin.product-deletion-requests'))
+        ->assertSessionHas('status', 'Demande refusée. L’article reste dans le catalogue du marchand.');
+
+    $this->assertModelExists($product);
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true]);
+    expect($actionRequest->fresh()->status)->toBe('rejected')
+        ->and($actionRequest->fresh()->reviewed_by)->toBe($admin->id);
+});
+
+test('super admins cannot directly delete products without a merchant request', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    $merchant = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+
+    $this->actingAs($admin)
+        ->delete("/super-admin/marchands/{$store->id}/produits/{$product->id}")
+        ->assertNotFound();
+
+    $this->assertModelExists($product);
+});
+
+test('delegated platform admins cannot access or review product deletion requests', function () {
+    $admin = User::factory()->create(['is_platform_admin' => true]);
+    $merchant = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $admin->assignedStores()->attach($store);
+    $product = Product::factory()->create(['store_id' => $store->id]);
+    SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'transaction_type' => 'trade',
+        'trade_in_product_id' => $product->id,
+    ]);
+    $actionRequest = $store->actionRequests()->create([
+        'requested_by' => $merchant->id,
+        'action' => 'delete',
+        'subject_type' => 'product',
+        'subject_id' => $product->id,
+        'subject_label' => $product->name,
+        'reason' => 'Retrait demandé.',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.product-deletion-requests'))
+        ->assertForbidden();
+
+    $this->actingAs($admin)
+        ->post(route('super-admin.product-deletion-requests.approve', $actionRequest))
+        ->assertForbidden();
+
+    $this->assertModelExists($product);
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true]);
+    expect($actionRequest->fresh()->status)->toBe('pending');
+});
+
+test('super admins cannot approve a product request associated with another merchant', function () {
+    $admin = User::factory()->create(['is_super_admin' => true]);
+    $merchant = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $merchant->id]);
+    $otherStore = Store::factory()->create();
+    $product = Product::factory()->create(['store_id' => $otherStore->id]);
+    SalesOrder::factory()->create([
+        'store_id' => $otherStore->id,
+        'transaction_type' => 'trade',
+        'trade_in_product_id' => $product->id,
+    ]);
+    $actionRequest = $store->actionRequests()->create([
+        'requested_by' => $merchant->id,
+        'action' => 'delete',
+        'subject_type' => 'product',
+        'subject_id' => $product->id,
+        'subject_label' => $product->name,
+        'reason' => 'Retrait demandé.',
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('super-admin.product-deletion-requests.approve', $actionRequest))
+        ->assertNotFound();
+
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true]);
+});
+
 test('delegated platform admins can edit merchant profiles but cannot change subscriptions', function () {
     $admin = User::factory()->create(['is_platform_admin' => true]);
     $merchant = User::factory()->create(['name' => 'Marchand Original']);
@@ -337,6 +518,8 @@ test('super admins can search merchants by store name or owner email', function 
     $this->actingAs($admin)
         ->get(route('super-admin.merchants', ['search' => 'awa@example.com']))
         ->assertOk()
+        ->assertSee('data-live-search', false)
+        ->assertSee('data-live-search-input', false)
         ->assertSee('Boutique Soleil')
         ->assertDontSee('Boutique Nord');
 });
@@ -484,6 +667,33 @@ test('subscription notifications are visible to the merchant account', function 
         ->assertOk()
         ->assertSee('Abonnement expiré')
         ->assertSee($store->name);
+});
+
+test('super admin can open the notification center from the platform workspace', function () {
+    $superAdmin = User::factory()->create(['is_super_admin' => true]);
+    $store = Store::factory()->create(['name' => 'Boutique de test']);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Article à retirer',
+    ]);
+    Mail::fake();
+
+    $superAdmin->notify(new ProductDeletionRequestedNotification(
+        $store,
+        $product,
+        'Article retiré du catalogue.',
+    ));
+
+    $this->actingAs($superAdmin)
+        ->get(route('notifications.index'))
+        ->assertOk()
+        ->assertSee('Vos notifications')
+        ->assertSee('Demande de suppression d’article')
+        ->assertSee('Boutique de test')
+        ->assertSee('Article à retirer')
+        ->assertSee('Article retiré du catalogue.')
+        ->assertSee(route('super-admin.product-deletion-requests'), false)
+        ->assertSee('>1</span>', false);
 });
 
 test('a subscription plan controls merchant module access', function () {

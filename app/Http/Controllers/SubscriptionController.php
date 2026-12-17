@@ -120,6 +120,6 @@ class SubscriptionController extends Controller
             return back()->with('error', 'L’essai gratuit est réservé aux boutiques qui n’en ont pas encore bénéficié.');
         }
 
-        return back()->with('status', 'Votre demande a été envoyée au super administrateur pour validation.');
+        return back()->with('status', 'Votre demande a été envoyée à l’équipe HubMarchand pour vérification.');
     }
 }

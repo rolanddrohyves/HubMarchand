@@ -9,6 +9,7 @@ use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Models\StockMovement;
 use App\Models\Store;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -73,8 +74,9 @@ test('analytics dashboard calculates KPIs and product performance for a selected
         ->assertSee('Mobile Money')
         ->assertSee('Unités en stock')
         ->assertSee('16 000')
-        ->assertSee('1 référence(s) au seuil minimum ou en dessous')
+        ->assertSee('Produits au stock minimum ou en dessous : 1')
         ->assertSee('Explorer les rapports')
+        ->assertSee('Troc')
         ->assertSee(route('analytics.reports.show', ['report' => 'sales', 'period' => 'day']));
 });
 
@@ -138,6 +140,15 @@ test('analytics counts variant stock without double-counting the parent product'
         'minimum_stock' => 1,
         'purchase_price' => 200,
     ]);
+    $deletedProduct = Product::factory()->create([
+        'store_id' => $store->id,
+        'purchase_price' => 100,
+    ]);
+    $deletedProduct->variants()->create([
+        'size' => 'L',
+        'stock_quantity' => 50,
+    ]);
+    $deletedProduct->delete();
 
     $this->actingAs($user)->get('/analytique')
         ->assertOk()
@@ -169,6 +180,7 @@ test('analytics detailed reports render for an empty store', function (string $r
         ->assertSee($title);
 })->with([
     'sales report' => ['sales', 'Rapport des ventes'],
+    'trade report' => ['trade', 'Rapport du troc'],
     'stock report' => ['stock', 'Rapport du stock'],
     'customers report' => ['customers', 'Rapport des clients'],
     'expenses report' => ['expenses', 'Rapport des dépenses'],
@@ -261,6 +273,156 @@ test('analytics sales report excludes other stores orders', function () {
         ->assertOk()
         ->assertSee('CMD-MA-BOUTIQUE')
         ->assertDontSee('CMD-AUTRE-BOUTIQUE');
+});
+
+test('sales report separates barter transactions and displays received articles', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id, 'timezone' => 'UTC']);
+    $receivedProduct = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Téléphone reçu',
+        'is_trade_item' => true,
+    ]);
+    SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'reference' => 'CMD-RAPPORT-TROC',
+        'transaction_type' => 'trade',
+        'trade_in_name' => 'Téléphone reçu',
+        'trade_in_value' => 4000,
+        'trade_in_product_id' => $receivedProduct->id,
+        'total_amount' => 10000,
+        'paid_amount' => 10000,
+        'status' => 'paid',
+        'ordered_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('analytics.reports.show', ['report' => 'sales', 'period' => 'month']))
+        ->assertOk()
+        ->assertSee('Troc enregistrés')
+        ->assertSee('Valeur reçue en troc')
+        ->assertSee('CMD-RAPPORT-TROC')
+        ->assertSee('Téléphone reçu')
+        ->assertSee('4 000 F CFA')
+        ->assertSee('Troc');
+});
+
+test('trade report summarizes received value and outstanding amount', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id, 'timezone' => 'UTC']);
+    $receivedProduct = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Téléphone du client',
+        'is_trade_item' => true,
+    ]);
+    $soldProduct = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Ordinateur cédé',
+        'is_trade_item' => true,
+    ]);
+    $order = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'reference' => 'CMD-TROC-DETAIL',
+        'transaction_type' => 'trade',
+        'trade_in_name' => 'Téléphone du client',
+        'trade_in_value' => 4000,
+        'trade_in_product_id' => $receivedProduct->id,
+        'total_amount' => 10000,
+        'paid_amount' => 7000,
+        'status' => 'pending',
+        'customer_name' => 'Client du troc',
+        'ordered_at' => now(),
+    ]);
+    $order->items()->create([
+        'product_id' => $soldProduct->id,
+        'quantity' => 1,
+        'original_unit_price' => 10000,
+        'unit_price' => 10000,
+        'discount_type' => 'none',
+        'discount_value' => 0,
+        'discount_amount' => 0,
+        'unit_cost' => 7000,
+        'line_total' => 10000,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('analytics.reports.show', ['report' => 'trade', 'period' => 'month']))
+        ->assertOk()
+        ->assertSee('Échanges enregistrés')
+        ->assertSee('Valeur des articles reçus')
+        ->assertSee('CMD-TROC-DETAIL')
+        ->assertSee('Client du troc')
+        ->assertSee('Téléphone du client')
+        ->assertSee('Ordinateur cédé × 1')
+        ->assertSee('4 000 F CFA')
+        ->assertSee('3 000 F CFA')
+        ->assertSee('En attente');
+});
+
+test('stock report displays trade classification, provenance, and supplier', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id, 'timezone' => 'UTC']);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Sac reçu',
+        'is_trade_item' => true,
+        'provenance' => 'Marché central',
+    ]);
+    $supplier = Supplier::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Fournisseur du sac',
+    ]);
+    $product->suppliers()->attach($supplier);
+
+    $this->actingAs($user)
+        ->get(route('analytics.reports.show', ['report' => 'stock', 'period' => 'month']))
+        ->assertOk()
+        ->assertSee('Articles de troc')
+        ->assertSee('Article de troc')
+        ->assertSee('Marché central')
+        ->assertSee('Fournisseur du sac');
+});
+
+test('product report displays trade classification, provenance, and supplier', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id, 'timezone' => 'UTC']);
+    $product = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Vêtement échangé',
+        'sku' => 'TROC-VETEMENT-001',
+        'category' => 'Mode',
+        'is_trade_item' => true,
+        'provenance' => 'Échange client',
+    ]);
+    $supplier = Supplier::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Client fournisseur',
+    ]);
+    $product->suppliers()->attach($supplier);
+    $order = SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'status' => 'paid',
+        'ordered_at' => now(),
+    ]);
+    $order->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'original_unit_price' => 6000,
+        'unit_price' => 6000,
+        'discount_type' => 'none',
+        'discount_value' => 0,
+        'discount_amount' => 0,
+        'unit_cost' => 3000,
+        'line_total' => 6000,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('analytics.reports.show', ['report' => 'products', 'period' => 'month']))
+        ->assertOk()
+        ->assertSee('Vêtement échangé')
+        ->assertSee('Article de troc')
+        ->assertSee('Échange client')
+        ->assertSee('Client fournisseur');
 });
 
 test('sales report keeps item counts out of its aggregate query', function () {

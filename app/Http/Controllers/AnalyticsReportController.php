@@ -20,6 +20,7 @@ class AnalyticsReportController extends Controller
 {
     private const REPORTS = [
         'sales' => ['title' => 'Rapport des ventes', 'description' => 'Commandes, chiffre d’affaires net et règlements enregistrés.'],
+        'trade' => ['title' => 'Rapport du troc', 'description' => 'Échanges enregistrés, valeur des articles reçus et solde restant à régler.'],
         'stock' => ['title' => 'Rapport du stock', 'description' => 'Disponibilités, valeur estimée, alertes et mouvements de stock.'],
         'customers' => ['title' => 'Rapport des clients', 'description' => 'Activité d’achat, fréquence et chiffre d’affaires par client.'],
         'expenses' => ['title' => 'Rapport des dépenses', 'description' => 'Détail des dépenses et répartition par catégorie.'],
@@ -52,6 +53,7 @@ class AnalyticsReportController extends Controller
         );
         $data = match ($report) {
             'sales' => $this->sales($store, $from, $to),
+            'trade' => $this->trades($store, $from, $to),
             'stock' => $this->stock($store, $from, $to),
             'customers' => $this->customers($store->id, $from, $to),
             'expenses' => $this->expenses($store, $from, $to),
@@ -83,16 +85,21 @@ class AnalyticsReportController extends Controller
         $orderQuery = $store->salesOrders()
             ->whereBetween('ordered_at', [$from->copy()->utc(), $to->copy()->utc()]);
         $orders = (clone $orderQuery)
-            ->with('customer')
+            ->with(['customer', 'tradeInProduct'])
             ->withCount('items');
         $paidOrders = (clone $orderQuery)->where('status', 'paid');
         $summary = (clone $paidOrders)
-            ->selectRaw('COUNT(*) as count, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(returned_amount), 0) as returned, COALESCE(SUM(total_amount - returned_amount), 0) as net, COALESCE(SUM(paid_amount), 0) as collected')
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(total_amount), 0) as gross, COALESCE(SUM(returned_amount), 0) as returned, COALESCE(SUM(total_amount - returned_amount), 0) as net, COALESCE(SUM(paid_amount - trade_in_value), 0) as collected')
+            ->first();
+        $tradeSummary = (clone $paidOrders)
+            ->where('transaction_type', 'trade')
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(trade_in_value), 0) as received_value')
             ->first();
 
         return [
             'orders' => $orders->latest('ordered_at')->paginate(25)->withQueryString(),
             'salesSummary' => $summary,
+            'tradeSummary' => $tradeSummary,
             'pendingCount' => (clone $orderQuery)->where('status', 'pending')->count(),
             'cancelledCount' => (clone $orderQuery)->where('status', 'cancelled')->count(),
         ];
@@ -101,9 +108,37 @@ class AnalyticsReportController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function trades(Store $store, Carbon $from, Carbon $to): array
+    {
+        $orders = $store->salesOrders()
+            ->where('transaction_type', 'trade')
+            ->whereBetween('ordered_at', [$from->copy()->utc(), $to->copy()->utc()]);
+        $summary = (clone $orders)
+            ->selectRaw(
+                'COUNT(*) as count, '.
+                'COALESCE(SUM(trade_in_value), 0) as received_value, '.
+                'COALESCE(SUM(total_amount - returned_amount), 0) as net_order_value, '.
+                'COALESCE(SUM(CASE WHEN paid_amount > trade_in_value THEN paid_amount - trade_in_value ELSE 0 END), 0) as cash_collected, '.
+                'COALESCE(SUM(CASE WHEN total_amount > paid_amount + returned_amount THEN total_amount - paid_amount - returned_amount ELSE 0 END), 0) as balance_due',
+            )
+            ->first();
+
+        return [
+            'tradeOrders' => $orders
+                ->with(['customer', 'tradeInProduct', 'items.product'])
+                ->latest('ordered_at')
+                ->paginate(25)
+                ->withQueryString(),
+            'tradeSummary' => $summary,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function stock(Store $store, Carbon $from, Carbon $to): array
     {
-        $products = $store->products()->with(['variants', 'components'])->orderBy('name')->paginate(25, ['*'], 'productsPage')->withQueryString();
+        $products = $store->products()->with(['variants', 'components', 'suppliers'])->orderBy('name')->paginate(25, ['*'], 'productsPage')->withQueryString();
         $products->getCollection()->each(function ($product): void {
             $stock = $product->variants->isNotEmpty()
                 ? (int) $product->variants->sum('stock_quantity')
@@ -120,7 +155,8 @@ class AnalyticsReportController extends Controller
         $physicalProducts = $store->products()->whereDoesntHave('variants')->whereDoesntHave('components');
         $variantStock = DB::table('product_variants')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
-            ->where('products.store_id', $store->id);
+            ->where('products.store_id', $store->id)
+            ->whereNull('products.deleted_at');
         $movements = StockMovement::query()
             ->with(['product', 'user'])
             ->whereHas('product', fn (Builder $query) => $query->where('store_id', $store->id))
@@ -152,6 +188,7 @@ class AnalyticsReportController extends Controller
             'products' => $products,
             'stockSummary' => [
                 'products' => $store->products()->count(),
+                'trade_items' => $store->products()->where('is_trade_item', true)->count(),
                 'units' => (int) (clone $physicalProducts)->sum('stock_quantity') + (int) (clone $variantStock)->sum('product_variants.stock_quantity'),
                 'value' => (int) (clone $physicalProducts)->selectRaw('COALESCE(SUM(stock_quantity * purchase_price), 0) as value')->value('value')
                     + (int) (clone $variantStock)->selectRaw('COALESCE(SUM(product_variants.stock_quantity * products.purchase_price), 0) as value')->value('value'),
@@ -292,13 +329,13 @@ class AnalyticsReportController extends Controller
             ->where('status', 'paid')
             ->whereNotIn('payment_method', ['credit', 'store_credit'])
             ->whereBetween('paid_at', [$from->copy()->utc(), $to->copy()->utc()])
-            ->selectRaw('payment_method, SUM(paid_amount) as collected_amount')
+            ->selectRaw('payment_method, SUM(paid_amount - trade_in_value) as collected_amount')
             ->groupBy('payment_method')
             ->pluck('collected_amount', 'payment_method');
         $salesByMethod = $store->salesOrders()
             ->where('status', 'paid')
             ->whereBetween('ordered_at', [$from->copy()->utc(), $to->copy()->utc()])
-            ->selectRaw('payment_method, COUNT(*) as sales_count, SUM(total_amount - returned_amount) as sales_amount, 0 as collected_amount')
+            ->selectRaw('payment_method, COUNT(*) as sales_count, SUM(CASE WHEN total_amount - returned_amount > trade_in_value THEN total_amount - returned_amount - trade_in_value ELSE 0 END) as sales_amount, 0 as collected_amount')
             ->groupBy('payment_method')
             ->orderByDesc('sales_amount')
             ->get();
@@ -325,7 +362,7 @@ class AnalyticsReportController extends Controller
                 'collected' => $collections->sum() + $creditRepayments,
                 'credit_repayments' => (int) $creditRepayments,
                 'outstanding' => (int) $store->salesOrders()->whereIn('status', ['pending', 'paid'])
-                    ->sum(DB::raw('CASE WHEN total_amount - paid_amount - returned_amount > 0 THEN total_amount - paid_amount - returned_amount ELSE 0 END')),
+                    ->sum(DB::raw('CASE WHEN paid_amount < total_amount THEN CASE WHEN returned_amount < total_amount - paid_amount THEN total_amount - paid_amount - returned_amount ELSE 0 END ELSE 0 END')),
             ],
             'salesByMethod' => $salesByMethod,
             'creditPayments' => $creditPayments,
@@ -361,14 +398,16 @@ class AnalyticsReportController extends Controller
             ->whereHas('salesReturn', fn ($query) => $query->where('store_id', $storeId))
             ->groupBy('sales_order_item_id');
         $products = SalesOrderItem::query()
-            ->selectRaw('products.name, products.sku, products.category, SUM(sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0)) as units, SUM(sales_order_items.line_total - COALESCE(returned_items.returned_amount, 0)) as revenue, SUM(sales_order_items.line_total - COALESCE(returned_items.returned_amount, 0) - ((sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0)) * sales_order_items.unit_cost)) as margin')
+            ->select('sales_order_items.product_id')
+            ->with('product.suppliers')
+            ->selectRaw('products.name, products.sku, products.category, products.is_trade_item, products.provenance, SUM(sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0)) as units, SUM(sales_order_items.line_total - COALESCE(returned_items.returned_amount, 0)) as revenue, SUM(sales_order_items.line_total - COALESCE(returned_items.returned_amount, 0) - ((sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0)) * sales_order_items.unit_cost)) as margin')
             ->join('sales_orders', 'sales_orders.id', '=', 'sales_order_items.sales_order_id')
             ->join('products', 'products.id', '=', 'sales_order_items.product_id')
             ->leftJoinSub($returns, 'returned_items', fn ($join) => $join->on('returned_items.sales_order_item_id', '=', 'sales_order_items.id'))
             ->where('sales_orders.store_id', $storeId)
             ->where('sales_orders.status', 'paid')
             ->whereBetween('sales_orders.ordered_at', [$from->copy()->utc(), $to->copy()->utc()])
-            ->groupBy('products.id', 'products.name', 'products.sku', 'products.category')
+            ->groupBy('products.id', 'products.name', 'products.sku', 'products.category', 'products.is_trade_item', 'products.provenance')
             ->orderByDesc('revenue')
             ->paginate(25)
             ->withQueryString();

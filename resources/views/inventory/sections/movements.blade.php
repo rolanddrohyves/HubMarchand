@@ -20,7 +20,7 @@
                     @foreach ($movements as $movement)
                         <tr class="hover:bg-slate-50/80">
                             <td class="whitespace-nowrap px-3 py-3 text-slate-500">{{ $movement->created_at->format(($store->date_format ?: 'd/m/Y').' H:i') }}</td>
-                            <td class="px-3 py-3 font-semibold text-slate-900">{{ $movement->product->name }}<span class="mt-0.5 block text-xs font-normal text-slate-500">{{ $movement->product->sku }}</span></td>
+                            <td class="px-3 py-3 font-semibold text-slate-900">{{ $movement->product->name }}<span class="mt-0.5 block text-xs font-normal text-slate-500">Réf. {{ $movement->product->sku }}</span></td>
                             <td class="px-3 py-3">
                                 <span @class([
                                     'rounded-full px-2.5 py-1 text-xs font-semibold',

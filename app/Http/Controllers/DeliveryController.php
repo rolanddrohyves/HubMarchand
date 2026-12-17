@@ -73,6 +73,6 @@ class DeliveryController extends Controller
             $lockedStore->deliverySettlements()->create($validated);
         });
 
-        return back()->with('status', 'Rapprochement enregistré.');
+        return back()->with('status', 'Versement du livreur enregistré.');
     }
 }

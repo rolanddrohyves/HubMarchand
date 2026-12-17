@@ -3,22 +3,28 @@
 namespace App\Models;
 
 use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
 
+    use SoftDeletes;
+
     protected $fillable = [
         'store_id',
         'name',
         'sku',
         'category',
+        'provenance',
         'product_type',
         'brand',
         'description',
@@ -31,6 +37,7 @@ class Product extends Model
         'purchase_price',
         'barcode',
         'image_path',
+        'is_trade_item',
         'is_active',
         'is_published',
     ];
@@ -40,6 +47,7 @@ class Product extends Model
         return [
             'is_active' => 'boolean',
             'is_published' => 'boolean',
+            'is_trade_item' => 'boolean',
             'custom_attributes' => 'array',
         ];
     }
@@ -114,6 +122,39 @@ class Product extends Model
     public function salesOrderItems(): HasMany
     {
         return $this->hasMany(SalesOrderItem::class);
+    }
+
+    public function tradeInOrders(): HasMany
+    {
+        return $this->hasMany(SalesOrder::class, 'trade_in_product_id');
+    }
+
+    public function scopeWithRecordedOperations(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->whereHas('salesOrderItems')
+                ->orWhereHas('purchaseOrderItems')
+                ->orWhereHas('movements')
+                ->orWhereHas('tradeInOrders')
+                ->orWhereExists(function (QueryBuilder $query): void {
+                    $query->selectRaw('1')
+                        ->from('sales_order_item_components')
+                        ->whereColumn('sales_order_item_components.product_id', 'products.id');
+                })
+                ->orWhereExists(function (QueryBuilder $query): void {
+                    $query->selectRaw('1')
+                        ->from('b2b_document_items')
+                        ->whereColumn('b2b_document_items.product_id', 'products.id');
+                });
+        });
+    }
+
+    public function hasRecordedOperations(): bool
+    {
+        return static::withTrashed()
+            ->withRecordedOperations()
+            ->whereKey($this->getKey())
+            ->exists();
     }
 
     public function isLowStock(): bool

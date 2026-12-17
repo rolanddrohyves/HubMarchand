@@ -10,11 +10,11 @@
 @if(session('status'))<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{{ session('status') }}</div>@endif
 @if(session('error'))<div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ session('error') }}</div>@endif
 @if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ $errors->first() }}</div>@endif
-<form method="GET" action="{{ route('super-admin.merchants') }}" class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+<form method="GET" action="{{ route('super-admin.merchants') }}" data-live-search class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <label class="sr-only" for="merchant-search">Rechercher un marchand</label>
     <div class="relative min-w-0 flex-1 sm:max-w-lg">
         <svg class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-4-4"/></svg>
-        <input id="merchant-search" name="search" value="{{ request('search') }}" placeholder="Boutique, responsable ou e-mail…" class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm">
+        <input id="merchant-search" name="search" data-live-search-input type="search" value="{{ request('search') }}" placeholder="Boutique, responsable ou e-mail…" class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm">
     </div>
     <button type="submit" class="rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">Rechercher</button>
     @if(request()->filled('search'))

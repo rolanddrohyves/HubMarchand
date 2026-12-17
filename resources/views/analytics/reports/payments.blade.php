@@ -22,7 +22,7 @@
             <h2 class="text-lg font-bold text-slate-950">Ventes par mode de paiement</h2>
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full min-w-[28rem] text-left text-sm">
-                    <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">Mode</th><th class="px-3 py-3 text-right">Ventes</th><th class="px-3 py-3 text-right">CA net</th><th class="px-3 py-3 text-right">Encaissé</th></tr></thead>
+                    <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">Moyen de paiement</th><th class="px-3 py-3 text-right">Ventes</th><th class="px-3 py-3 text-right">Montant net des ventes</th><th class="px-3 py-3 text-right">Montant encaissé</th></tr></thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse ($salesByMethod as $method)
                             <tr>

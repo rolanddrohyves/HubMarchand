@@ -23,7 +23,7 @@
                     </div>
                 </div>
                 <div class="shrink-0 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 sm:text-right">
-                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Bordereau de vente</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">{{ $order->transaction_type === 'trade' ? 'Bordereau de troc' : 'Bordereau de vente' }}</p>
                     <p class="mt-1 font-mono text-lg font-bold">{{ $order->reference }}</p>
                     <p class="mt-1 text-sm text-slate-300">Émis le {{ $order->ordered_at->format('d/m/Y à H:i') }}</p>
                 </div>
@@ -33,7 +33,7 @@
         <div class="grid gap-3 border-b border-slate-200 p-5 sm:grid-cols-2 sm:p-7">
             <div class="rounded-2xl bg-slate-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Facturé à</p>
-                <p class="mt-1 break-words font-semibold text-slate-900">{{ $order->customer_name ?: 'Client comptoir' }}</p>
+                <p class="mt-1 break-words font-semibold text-slate-900">{{ $order->customer_name ?: 'Client de passage' }}</p>
             </div>
             <div class="rounded-2xl bg-slate-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Origine de la commande</p>
@@ -62,14 +62,18 @@
                     @if ($order->discount_amount > 0)
                         <tr><td colspan="4" class="pt-2 text-right text-slate-600">Réduction sur la commande{{ $order->discount_type === 'percentage' ? ' ('.$order->discount_value.' %)' : '' }}</td><td class="pt-2 text-right">− {{ number_format($order->discount_amount, 0, ',', ' ') }} F CFA</td></tr>
                     @endif
-                    <tr><td colspan="4" class="pt-3 text-right text-lg font-bold">Total à payer</td><td class="pt-3 text-right text-lg font-bold">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</td></tr>
+                    <tr><td colspan="4" class="pt-3 text-right text-lg font-bold">Total de la vente</td><td class="pt-3 text-right text-lg font-bold">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</td></tr>
+                    @if ($order->transaction_type === 'trade')
+                        <tr><td colspan="4" class="pt-2 text-right text-slate-600">Article reçu : {{ $order->trade_in_name }} · valeur estimée</td><td class="pt-2 text-right">− {{ number_format($order->trade_in_value, 0, ',', ' ') }} F CFA</td></tr>
+                        <tr><td colspan="4" class="pt-2 text-right font-semibold text-amber-800">Reste à payer après troc</td><td class="pt-2 text-right font-semibold text-amber-800">{{ number_format(max(0, $order->total_amount - $order->trade_in_value), 0, ',', ' ') }} F CFA</td></tr>
+                    @endif
                 </tfoot>
             </table>
         </div>
         <div class="mx-5 mb-5 mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm sm:mx-7 sm:grid-cols-3">
             <div><p class="text-xs uppercase tracking-wide text-slate-500">Paiement</p><p class="mt-1 font-semibold">{{ $paymentSummary['label'] }}</p><p class="mt-1 text-slate-600">{{ ['cash' => 'Espèces', 'mobile_money' => 'Mobile Money', 'card' => 'Carte bancaire', 'credit' => 'Crédit client', 'store_credit' => 'Avoir client'][$order->payment_method] ?? $order->payment_method }}</p></div>
             <div><p class="text-xs uppercase tracking-wide text-slate-500">Préparation / remise</p><p class="mt-1 font-semibold">{{ ['pending' => 'À préparer', 'preparing' => 'En préparation', 'ready' => 'Prête à être remise', 'picked_up' => 'Retirée / prise en charge', 'in_transit' => 'En cours de livraison', 'delivered' => 'Livrée / remise au client', 'failed' => 'Livraison échouée', 'returned' => 'Retournée à la boutique'][$order->fulfillment_status] ?? $order->fulfillment_status }}</p></div>
-            <div><p class="text-xs uppercase tracking-wide text-slate-500">Montants</p><p class="mt-1">Payé : <strong>{{ number_format($paymentSummary['paid_amount'], 0, ',', ' ') }} F CFA</strong></p><p class="{{ $paymentSummary['balance_due'] > 0 ? 'font-semibold text-amber-700' : 'text-slate-600' }}">Reste dû : {{ number_format($paymentSummary['balance_due'], 0, ',', ' ') }} F CFA</p></div>
+            <div><p class="text-xs uppercase tracking-wide text-slate-500">Montants</p>@if ($order->transaction_type === 'trade')<p class="mt-1">Article apporté : <strong>{{ number_format($paymentSummary['trade_in_value'], 0, ',', ' ') }} F CFA</strong></p>@endif<p class="mt-1">Montant encaissé : <strong>{{ number_format($paymentSummary['cash_paid_amount'], 0, ',', ' ') }} F CFA</strong></p><p class="{{ $paymentSummary['balance_due'] > 0 ? 'font-semibold text-amber-700' : 'text-slate-600' }}">Reste dû : {{ number_format($paymentSummary['balance_due'], 0, ',', ' ') }} F CFA</p></div>
         </div>
         @if ($order->returned_amount > 0)<p class="mt-4 text-sm text-slate-600">Valeur des articles retournés : {{ number_format($order->returned_amount, 0, ',', ' ') }} F CFA · solde restant : {{ number_format($order->outstandingAmount(), 0, ',', ' ') }} F CFA</p>@endif
         @foreach ($order->creditRedemptions as $redemption)<p class="mt-2 text-sm text-slate-600">Avoir utilisé : {{ $redemption->customerCredit->reference }} · {{ number_format($redemption->amount, 0, ',', ' ') }} F CFA</p>@endforeach
@@ -124,11 +128,11 @@
                 <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Progression du paiement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $paymentSummary['progress'] }}">
                     <div class="h-full rounded-full bg-cyan-600" style="width: {{ $paymentSummary['progress'] }}%"></div>
                 </div>
-                <p class="mt-2 text-xs text-slate-500">{{ $paymentSummary['progress'] }} % du montant net réglé</p>
+                <p class="mt-2 text-xs text-slate-500">{{ $paymentSummary['progress'] }} % {{ $order->transaction_type === 'trade' ? 'réglé, troc inclus' : 'du montant net réglé' }}</p>
             </article>
             <article class="rounded-xl border border-slate-200 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Montant déjà payé</p>
-                <p class="mt-1 text-lg font-bold">{{ number_format($paymentSummary['paid_amount'], 0, ',', ' ') }} F CFA</p>
+                <p class="mt-1 text-lg font-bold">{{ number_format($paymentSummary['cash_paid_amount'], 0, ',', ' ') }} F CFA</p>
                 <p class="mt-1 text-xs text-slate-500">Sur {{ number_format(max(0, $order->total_amount - $order->returned_amount), 0, ',', ' ') }} F CFA après retours</p>
             </article>
             <article class="rounded-xl border {{ $paymentSummary['balance_due'] > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50' }} p-4">

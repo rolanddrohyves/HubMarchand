@@ -71,7 +71,7 @@ class AnalyticsController extends Controller
             ->sum(DB::raw('CASE WHEN sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0) > 0 THEN sales_order_items.quantity - COALESCE(returned_items.returned_quantity, 0) ELSE 0 END'));
         $channels = (clone $orders)->selectRaw('source, COUNT(*) as volume, SUM(total_amount - returned_amount) as amount')
             ->groupBy('source')->orderByDesc('amount')->get();
-        $payments = (clone $orders)->selectRaw('payment_method, COUNT(*) as volume, SUM(total_amount - returned_amount) as amount')
+        $payments = (clone $orders)->selectRaw('payment_method, COUNT(*) as volume, SUM(CASE WHEN total_amount - returned_amount > trade_in_value THEN total_amount - returned_amount - trade_in_value ELSE 0 END) as amount')
             ->groupBy('payment_method')->orderByDesc('amount')->get();
         $expensesList = $store->expenses()
             ->whereDate('spent_at', '>=', $from->toDateString())
@@ -96,7 +96,8 @@ class AnalyticsController extends Controller
             ->value('value');
         $variantStock = DB::table('product_variants')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
-            ->where('products.store_id', $store->id);
+            ->where('products.store_id', $store->id)
+            ->whereNull('products.deleted_at');
         $stockUnits = $physicalStockUnits + (int) (clone $variantStock)->sum('product_variants.stock_quantity');
         $stockValue = $physicalStockValue + (int) (clone $variantStock)
             ->selectRaw('COALESCE(SUM(product_variants.stock_quantity * products.purchase_price), 0) as value')

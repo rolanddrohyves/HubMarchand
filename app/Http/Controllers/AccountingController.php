@@ -11,16 +11,16 @@ use Illuminate\View\View;
 class AccountingController extends Controller
 {
     private const OHADA_ACCOUNTS = [
-        '401' => '401 - Fournisseurs',
-        '411' => '411 - Clients',
-        '571' => '571 - Caisse',
-        '521' => '521 - Banques',
-        '601' => '601 - Achats de marchandises',
-        '607' => '607 - Achats de fournitures',
-        '645' => '645 - Charges sociales',
-        '661' => '661 - Charges de personnel',
-        '701' => '701 - Ventes de marchandises',
-        '758' => '758 - Produits divers',
+        '401' => 'Fournisseurs à payer',
+        '411' => 'Sommes à recevoir des clients',
+        '571' => 'Espèces en caisse',
+        '521' => 'Compte bancaire',
+        '601' => 'Achats de produits à revendre',
+        '607' => 'Fournitures et petits achats',
+        '645' => 'Cotisations sociales',
+        '661' => 'Salaires et charges du personnel',
+        '701' => 'Ventes de produits',
+        '758' => 'Autres revenus',
     ];
 
     public function index(Request $request): View
@@ -55,12 +55,12 @@ class AccountingController extends Controller
 
         $balance = [
             'assets' => [
-                ['label' => 'Stocks', 'account' => '37', 'amount' => max(0, $stockValue)],
-                ['label' => 'Créances clients', 'account' => '411', 'amount' => max(0, $customerReceivables)],
+                ['label' => 'Stocks', 'amount' => max(0, $stockValue)],
+                ['label' => 'Sommes à recevoir des clients', 'amount' => max(0, $customerReceivables)],
             ],
             'liabilities' => [
-                ['label' => 'Dettes fournisseurs', 'account' => '401', 'amount' => max(0, $supplierPayables)],
-                ['label' => 'Résultat de l’exercice', 'account' => '120', 'amount' => max(0, $result)],
+                ['label' => 'Factures fournisseurs à payer', 'amount' => max(0, $supplierPayables)],
+                ['label' => 'Résultat de l’exercice', 'amount' => max(0, $result)],
             ],
         ];
 
@@ -73,8 +73,8 @@ class AccountingController extends Controller
                 'date' => $order->ordered_at,
                 'reference' => $order->reference,
                 'label' => 'Vente '.$order->reference,
-                'debit' => '411 / 571 / 521',
-                'credit' => '701',
+                'debit' => 'Client, caisse ou banque',
+                'credit' => 'Ventes de produits',
                 'amount' => max(0, (int) $order->total_amount - (int) $order->returned_amount),
                 'source' => 'Automatique',
             ])
@@ -86,8 +86,8 @@ class AccountingController extends Controller
                     'date' => $expense->spent_at,
                     'reference' => null,
                     'label' => $expense->label,
-                    'debit' => '607 / 661',
-                    'credit' => '571 / 521',
+                    'debit' => 'Achats et charges',
+                    'credit' => 'Paiement de la dépense',
                     'amount' => (int) $expense->amount,
                     'source' => 'Automatique',
                 ]))

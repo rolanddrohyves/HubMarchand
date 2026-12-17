@@ -8,12 +8,12 @@
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
 @include('partials.module-navbar')
-<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+<main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700 hover:text-cyan-800">Retour aux modules</a>
-            <h1 class="mt-2 text-3xl font-bold tracking-tight">Point de vente</h1>
-            <p class="mt-1 text-slate-600">{{ $store->name }} · sélection, négociation et encaissement.</p>
+            <a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700 hover:text-cyan-800">Retour à l’accueil</a>
+            <h1 class="mt-2 text-3xl font-bold tracking-tight">Caisse</h1>
+            <p class="mt-1 text-slate-600">{{ $store->name }} · choisissez les articles, ajustez les prix et encaissez les ventes.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @include('partials.export-actions', ['resource' => 'orders'])
@@ -30,13 +30,13 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('pos.orders.store') }}" id="pos-form">
+    <form method="POST" action="{{ route('pos.orders.store') }}" id="pos-form" enctype="multipart/form-data">
         @csrf
         <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Catalogue</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Produits disponibles</p>
                         <h2 class="mt-1 text-xl font-bold text-slate-950">Ajouter des articles</h2>
                         <p class="mt-1 text-sm text-slate-500">Touchez un produit pour l’ajouter au panier.</p>
                     </div>
@@ -50,42 +50,54 @@
                 </label>
 
                 <p id="catalogue-help" class="mt-3 text-xs text-slate-500">Les articles en rupture de stock ne peuvent pas être ajoutés.</p>
-                <div id="product-catalog" class="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                <div id="product-catalog" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
                     @forelse ($products as $product)
                         @php($availableStock = $product->availableStock())
-                        <button type="button" data-product-card data-product-id="{{ $product->id }}" data-stock="{{ $availableStock }}" data-search="{{ mb_strtolower($product->name.' '.$product->sku) }}" @disabled($availableStock < 1) class="group grid min-h-32 gap-2 rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-cyan-300 hover:bg-cyan-50/40 focus:outline-none focus:ring-4 focus:ring-cyan-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60">
-                            <span class="flex w-full items-start justify-between gap-3">
-                                <span class="min-w-0">
-                                    <span class="block truncate font-semibold text-slate-900">{{ $product->name }}</span>
-                                    <span class="mt-1 block truncate text-xs text-slate-500">{{ $product->sku }}</span>
-                                </span>
-                                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 transition group-hover:bg-cyan-100">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14m-7-7h14"/></svg>
-                                </span>
+                        <button type="button" aria-label="Ajouter {{ $product->name }} au panier" data-product-card data-product-id="{{ $product->id }}" data-stock="{{ $availableStock }}" data-trade-item="{{ $product->is_trade_item ? 'true' : 'false' }}" data-search="{{ mb_strtolower($product->name.' '.$product->sku.' '.$product->barcode) }}" @disabled($availableStock < 1) class="group relative flex min-h-56 min-w-0 flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-center transition hover:border-cyan-300 hover:bg-cyan-50/40 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-cyan-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60">
+                            <span class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
+                                @if ($product->image_path)
+                                    <img src="{{ asset('storage/'.$product->image_path) }}" alt="" class="h-full w-full object-cover">
+                                @else
+                                    <svg class="h-10 w-10 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>
+                                @endif
                             </span>
-                            <span class="flex items-end justify-between gap-2">
-                                <span class="text-xs {{ $availableStock > 0 ? 'text-emerald-700' : 'text-red-600' }}">{{ $availableStock > 0 ? $availableStock.' en stock' : 'Rupture de stock' }}</span>
-                                <span class="text-sm font-bold text-slate-900">{{ number_format($product->unit_price, 0, ',', ' ') }} F</span>
+                            <span class="w-full min-w-0">
+                                <span class="block truncate text-sm font-semibold text-slate-900">{{ $product->name }}</span>
+                                <span class="mt-1 block truncate text-xs text-slate-500">{{ $product->sku }}</span>
+                            </span>
+                            <span class="inline-flex rounded-full {{ $product->is_trade_item ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600' }} px-2 py-0.5 text-[11px] font-semibold">{{ $product->is_trade_item ? 'Article de troc' : 'Vente simple' }}</span>
+                            <span class="mt-auto flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                                <span class="truncate text-xs {{ $availableStock > 0 ? 'text-emerald-700' : 'text-red-600' }}">{{ $availableStock > 0 ? $availableStock.' en stock' : 'Rupture' }}</span>
+                                <span class="shrink-0 text-sm font-bold text-slate-900">{{ number_format($product->unit_price, 0, ',', ' ') }} F</span>
+                            </span>
+                            <span class="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 transition group-hover:bg-cyan-100" aria-hidden="true">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M12 5v14m-7-7h14"/></svg>
                             </span>
                         </button>
                     @empty
                         <div class="rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-sm text-slate-500 sm:col-span-2 2xl:col-span-3">Aucun produit actif dans le catalogue.</div>
                     @endforelse
                 </div>
-                <p id="empty-search-results" class="mt-4 hidden rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">Aucun produit ne correspond à cette recherche.</p>
+                <p id="empty-search-results" class="mt-4 hidden rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">Aucun article ne correspond à cette recherche.</p>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:sticky xl:top-24">
+            <section class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Vente en cours</p>
                         <h2 class="mt-1 text-xl font-bold text-slate-950">Panier <span id="cart-count" class="text-sm font-medium text-slate-500">(0)</span></h2>
                     </div>
-                    <button type="button" id="add-empty-line" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Saisie manuelle</button>
+                    <button type="button" id="add-empty-line" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Ajouter un produit manuellement</button>
                 </div>
 
                 <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Origine de la vente
+                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Type de commande
+                        <select name="transaction_type" id="transaction-type" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
+                            <option value="sale" @selected(old('transaction_type', 'sale') === 'sale')>Vente simple</option>
+                            <option value="trade" @selected(old('transaction_type') === 'trade')>Troc (échange)</option>
+                        </select>
+                    </label>
+                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Où la vente a-t-elle eu lieu ?
                         <select name="source" id="order-source" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
                             <option value="pos" @selected(old('source', 'pos') === 'pos')>Vente en magasin</option>
                             <option value="ecommerce" @selected(old('source') === 'ecommerce')>Commande en ligne</option>
@@ -94,15 +106,32 @@
                     </label>
                     <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Client
                         <select name="customer_id" id="customer-id" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
-                            <option value="">Client comptoir</option>
+                            <option value="">Client de passage</option>
                             @foreach ($customers as $customer)
                                 <option value="{{ $customer->id }}" @selected((string) old('customer_id') === (string) $customer->id)>{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}{{ $customer->credit_balance ? ' · Avoir '.number_format($customer->credit_balance, 0, ',', ' ').' F' : '' }}</option>
                             @endforeach
                         </select>
                     </label>
                     <label class="grid gap-1.5 text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">Nom du client (facultatif)
-                        <input name="customer_name" value="{{ old('customer_name') }}" placeholder="Client comptoir" class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal">
+                        <input name="customer_name" value="{{ old('customer_name') }}" placeholder="Client de passage" class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal">
                     </label>
+                    <fieldset id="trade-in-fields" @if (old('transaction_type') !== 'trade') hidden @endif class="grid gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:col-span-2 xl:col-span-1">
+                        <legend class="px-1 text-xs font-bold text-amber-900">Article apporté par le client</legend>
+                        <label class="grid gap-1.5 text-xs font-semibold text-amber-950">Nom de l’article reçu
+                            <input name="trade_in_name" id="trade-in-name" value="{{ old('trade_in_name') }}" maxlength="255" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
+                        </label>
+                        <label class="grid gap-1.5 text-xs font-semibold text-amber-950">Code-barres de l’article reçu (facultatif)
+                            <input name="trade_in_barcode" id="trade-in-barcode" value="{{ old('trade_in_barcode') }}" maxlength="100" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
+                        </label>
+                        <label class="grid gap-1.5 text-xs font-semibold text-amber-950">Valeur estimée par le marchand (F CFA)
+                            <input name="trade_in_value" id="trade-in-value" type="number" min="1" step="1" value="{{ old('trade_in_value') }}" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
+                        </label>
+                        <label class="grid gap-1.5 text-xs font-semibold text-amber-950">Photo de l’article reçu (facultatif)
+                            <input name="trade_in_image" id="trade-in-image" type="file" accept=".jpg,.jpeg,.png,.webp" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-normal file:mr-2 file:rounded-md file:border-0 file:bg-amber-100 file:px-2 file:py-1 file:text-xs file:font-semibold">
+                        </label>
+                        <p id="trade-in-error" class="hidden text-xs font-semibold text-red-700" role="alert">La valeur estimée ne peut pas dépasser le montant des articles.</p>
+                        <p class="text-xs text-amber-900">L’article reçu sera ajouté au stock comme article de troc. Seule la différence reste à payer.</p>
+                    </fieldset>
                 </div>
 
                 <div class="mt-5 flex items-center justify-between border-b border-slate-100 pb-2">
@@ -112,30 +141,6 @@
                 <div id="cart" class="mt-3 grid gap-3">
                     <p id="empty-cart" class="rounded-xl border border-dashed border-slate-300 px-4 py-7 text-center text-sm text-slate-500">Le panier est vide. Sélectionnez un produit pour commencer.</p>
                 </div>
-
-                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="flex items-center justify-between gap-3">
-                        <label for="discount-type" class="text-sm font-semibold text-slate-800">Réduction sur le panier</label>
-                        <select id="discount-type" name="discount_type" class="max-w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold">
-                            <option value="none" @selected(old('discount_type', 'none') === 'none')>Aucune</option>
-                            <option value="fixed" @selected(old('discount_type') === 'fixed')>Montant fixe</option>
-                            <option value="percentage" @selected(old('discount_type') === 'percentage')>Pourcentage</option>
-                        </select>
-                    </div>
-                    <div class="mt-3 flex items-center gap-2">
-                        <input name="discount_value" id="discount-value" type="number" min="0" step="1" value="{{ old('discount_value', 0) }}" disabled class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-right text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-400">
-                        <span id="discount-unit" class="w-14 shrink-0 text-xs font-semibold text-slate-500">F CFA</span>
-                    </div>
-                    <p id="discount-hint" class="mt-2 text-xs text-slate-500">Choisissez une réduction fixe ou en pourcentage.</p>
-                </div>
-
-                <dl class="mt-5 grid gap-2 text-sm">
-                    <div class="flex justify-between gap-4 text-slate-600"><dt>Montant des articles</dt><dd id="gross-subtotal" class="font-medium">0 F CFA</dd></div>
-                    <div class="flex justify-between gap-4 text-slate-600"><dt>Réductions articles</dt><dd id="item-discounts" class="font-medium">− 0 F CFA</dd></div>
-                    <div class="flex justify-between gap-4 text-slate-600"><dt>Sous-total</dt><dd id="net-subtotal" class="font-medium">0 F CFA</dd></div>
-                    <div class="flex justify-between gap-4 text-slate-600"><dt>Réduction panier</dt><dd id="order-discount" class="font-medium">− 0 F CFA</dd></div>
-                    <div class="flex justify-between gap-4 border-t border-slate-200 pt-3 text-base font-bold text-slate-950"><dt>Total à payer</dt><dd id="amount-due" aria-live="polite">0 F CFA</dd></div>
-                </dl>
 
                 <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                     <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Mode de paiement
@@ -169,10 +174,19 @@
                     </div>
                 </details>
 
-                <button id="submit-sale" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-50">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
-                    Encaisser la vente
-                </button>
+                <div class="mt-4 border-t border-slate-200 bg-white pt-4 xl:sticky xl:bottom-0 xl:z-10 xl:-mx-6 xl:mt-auto xl:px-6 xl:pb-1">
+                    <dl class="grid gap-2 text-sm">
+                        <div class="flex justify-between gap-4 text-slate-600"><dt>Montant des articles</dt><dd id="gross-subtotal" class="font-medium">0 F CFA</dd></div>
+                        <div class="flex justify-between gap-4 text-slate-600"><dt>Réductions articles</dt><dd id="item-discounts" class="font-medium">− 0 F CFA</dd></div>
+                        <div class="flex justify-between gap-4 text-slate-600"><dt>Sous-total</dt><dd id="net-subtotal" class="font-medium">0 F CFA</dd></div>
+                        <div id="trade-in-total-row" class="hidden flex justify-between gap-4 text-amber-800"><dt>Valeur reçue en troc</dt><dd id="trade-in-value-display" class="font-medium">− 0 F CFA</dd></div>
+                        <div class="flex justify-between gap-4 border-t border-slate-200 pt-3 text-base font-bold text-slate-950"><dt id="amount-due-label">Total à payer</dt><dd id="amount-due" aria-live="polite">0 F CFA</dd></div>
+                    </dl>
+                    <button id="submit-sale" class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-50">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+                        Encaisser la vente
+                    </button>
+                </div>
             </section>
         </div>
     </form>
@@ -187,7 +201,7 @@
                 <a href="{{ route('pos.orders.show', $order) }}" class="grid gap-3 rounded-lg px-3 py-4 transition hover:bg-cyan-50/30 focus:outline-none focus:ring-2 focus:ring-cyan-200 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                     <div class="min-w-0">
                         <p class="truncate font-bold text-slate-900">{{ $order->reference }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ $order->customer_name ?: 'Client comptoir' }} · {{ $order->ordered_at->format('d/m/Y H:i') }} · {{ $order->items->sum('quantity') }} article(s) · {{ ['pos' => 'Caisse', 'ecommerce' => 'E-commerce', 'social' => 'Réseaux sociaux'][$order->source] }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ $order->customer_name ?: 'Client de passage' }} · {{ $order->ordered_at->format('d/m/Y H:i') }} · {{ $order->items->sum('quantity') }} article(s) · {{ ['pos' => 'Caisse', 'ecommerce' => 'Boutique en ligne', 'social' => 'Réseaux sociaux'][$order->source] }}</p>
                     </div>
                     <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold {{ $order->fulfillment_status === 'delivered' ? 'bg-green-100 text-green-700' : ($order->fulfillment_status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700') }}">{{ ['pending' => 'À préparer', 'preparing' => 'En préparation', 'ready' => 'Prête', 'picked_up' => 'Ramassée', 'in_transit' => 'En cours de livraison', 'delivered' => 'Livrée', 'failed' => 'Échec de livraison', 'returned' => 'Retournée'][$order->fulfillment_status] ?? ucfirst(str_replace('_', ' ', $order->fulfillment_status)) }}</span>                    <strong class="text-sm text-slate-900 sm:text-right">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</strong>
                 </a>
@@ -207,7 +221,7 @@
                 <select name="items[__INDEX__][product_id]" required class="product-select w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
                     <option value="">Choisir un article</option>
                     @foreach ($products as $product)
-                        <option value="{{ $product->id }}" data-stock="{{ $product->availableStock() }}" data-price="{{ $product->unit_price }}" @disabled($product->availableStock() < 1)>{{ $product->name }} · {{ $product->availableStock() }} en stock · {{ number_format($product->unit_price, 0, ',', ' ') }} F</option>
+                        <option value="{{ $product->id }}" data-stock="{{ $product->availableStock() }}" data-price="{{ $product->unit_price }}" data-trade-item="{{ $product->is_trade_item ? 'true' : 'false' }}" @disabled($product->availableStock() < 1)>{{ $product->name }} · {{ $product->availableStock() }} en stock · {{ number_format($product->unit_price, 0, ',', ' ') }} F</option>
                     @endforeach
                 </select>
             </label>
@@ -247,9 +261,12 @@
     const productSearch = document.getElementById('product-search');
     const productCards = [...document.querySelectorAll('[data-product-card]')];
     const emptyCart = document.getElementById('empty-cart');
-    const orderDiscountType = document.getElementById('discount-type');
-    const orderDiscountValue = document.getElementById('discount-value');
-    const orderDiscountUnit = document.getElementById('discount-unit');
+    const transactionType = document.getElementById('transaction-type');
+    const tradeInFields = document.getElementById('trade-in-fields');
+    const tradeInName = document.getElementById('trade-in-name');
+    const tradeInBarcode = document.getElementById('trade-in-barcode');
+    const tradeInValue = document.getElementById('trade-in-value');
+    const tradeInImage = document.getElementById('trade-in-image');
     const paymentMethod = document.getElementById('payment-method');
     const paymentStatus = document.getElementById('payment-status');
     const dueAtField = document.getElementById('due-at-field');
@@ -259,6 +276,7 @@
     let lineIndex = 0;
 
     const formatMoney = (amount) => `${money.format(Math.max(0, Math.round(amount)))} F CFA`;
+    const isTradeOrder = () => transactionType.value === 'trade';
     const calculateDiscount = (amount, type, value) => {
         if (type === 'fixed') {
             return Math.max(0, Math.round(value));
@@ -295,23 +313,50 @@
         const grossSubtotal = lines.reduce((sum, line) => sum + Number(line.dataset.grossSubtotal || 0), 0);
         const itemDiscounts = lines.reduce((sum, line) => sum + Number(line.dataset.lineDiscount || 0), 0);
         const subtotal = lines.reduce((sum, line) => sum + Number(line.dataset.lineSubtotal || 0), 0);
-        const discountType = orderDiscountType.value;
-        const discountValue = Number(orderDiscountValue.value) || 0;
-        const discountAmount = calculateDiscount(subtotal, discountType, discountValue);
-
-        orderDiscountValue.disabled = discountType === 'none';
-        orderDiscountValue.required = discountType !== 'none';
-        orderDiscountValue.step = discountType === 'percentage' ? '0.01' : '1';
-        orderDiscountValue.max = discountType === 'percentage' ? '100' : String(subtotal);
-        orderDiscountUnit.textContent = discountType === 'percentage' ? '%' : 'F CFA';
+        const tradeValue = isTradeOrder() ? Number(tradeInValue.value) || 0 : 0;
+        const hasIncompatibleLine = lines.some((line) => {
+            const option = line.querySelector('.product-select').selectedOptions[0];
+            return option?.value && option.dataset.tradeItem !== String(isTradeOrder());
+        });
+        const hasInvalidTradeValue = isTradeOrder() && tradeValue > subtotal;
         document.getElementById('gross-subtotal').textContent = formatMoney(grossSubtotal);
         document.getElementById('item-discounts').textContent = `− ${formatMoney(itemDiscounts)}`;
         document.getElementById('net-subtotal').textContent = formatMoney(subtotal);
-        document.getElementById('order-discount').textContent = `− ${formatMoney(discountAmount)}`;
-        document.getElementById('amount-due').textContent = formatMoney(subtotal - discountAmount);
+        document.getElementById('trade-in-total-row').classList.toggle('hidden', !isTradeOrder());
+        document.getElementById('trade-in-value-display').textContent = `− ${formatMoney(tradeValue)}`;
+        document.getElementById('amount-due-label').textContent = isTradeOrder() ? 'Reste à payer' : 'Total à payer';
+        document.getElementById('amount-due').textContent = formatMoney(Math.max(0, subtotal - tradeValue));
+        document.getElementById('trade-in-error').classList.toggle('hidden', !hasInvalidTradeValue);
+        document.getElementById('submit-sale').textContent = isTradeOrder() ? 'Valider le troc' : 'Encaisser la vente';
+        document.getElementById('submit-sale').disabled = lines.length === 0 || hasIncompatibleLine || hasInvalidTradeValue;
+        tradeInValue.max = String(subtotal);
         document.getElementById('cart-count').textContent = `(${lines.reduce((count, line) => count + (Number(line.querySelector('.line-quantity').value) || 0), 0)})`;
         emptyCart.classList.toggle('hidden', lines.length > 0);
-        document.getElementById('submit-sale').disabled = lines.length === 0;
+    };
+
+    const updateCatalog = () => {
+        const term = productSearch.value.trim().toLocaleLowerCase();
+        let visibleCount = 0;
+        productCards.forEach((card) => {
+            card.hidden = card.dataset.tradeItem !== String(isTradeOrder()) || !card.dataset.search.includes(term);
+            visibleCount += card.hidden ? 0 : 1;
+        });
+        document.getElementById('empty-search-results').textContent = term
+            ? 'Aucun article ne correspond à cette recherche et à ce type de commande.'
+            : 'Aucun article n’est disponible pour ce type de commande.';
+        document.getElementById('empty-search-results').classList.toggle('hidden', visibleCount > 0);
+        [...document.querySelectorAll('.product-select option[data-trade-item]'), ...lineTemplate.content.querySelectorAll('option[data-trade-item]')].forEach((option) => {
+            option.disabled = Number(option.dataset.stock) < 1 || option.dataset.tradeItem !== String(isTradeOrder());
+        });
+        tradeInFields.hidden = !isTradeOrder();
+        [tradeInName, tradeInValue].forEach((input) => {
+            input.required = isTradeOrder();
+            input.disabled = !isTradeOrder();
+        });
+        [tradeInBarcode, tradeInImage].forEach((input) => {
+            input.disabled = !isTradeOrder();
+        });
+        updateTotals();
     };
 
     const addLine = (productId = null, previousLine = null) => {
@@ -347,18 +392,10 @@
     productCards.forEach((card) => {
         card.addEventListener('click', () => addLine(card.dataset.productId));
     });
-    productSearch.addEventListener('input', () => {
-        const term = productSearch.value.trim().toLocaleLowerCase();
-        let visibleCount = 0;
-        productCards.forEach((card) => {
-            card.hidden = !card.dataset.search.includes(term);
-            visibleCount += card.hidden ? 0 : 1;
-        });
-        document.getElementById('empty-search-results').classList.toggle('hidden', visibleCount > 0);
-    });
+    productSearch.addEventListener('input', updateCatalog);
+    transactionType.addEventListener('change', updateCatalog);
+    tradeInValue.addEventListener('input', updateTotals);
     document.getElementById('add-empty-line').addEventListener('click', () => addLine());
-    orderDiscountType.addEventListener('change', updateTotals);
-    orderDiscountValue.addEventListener('input', updateTotals);
     paymentMethod.addEventListener('change', () => {
         const isCreditSale = paymentMethod.value === 'credit';
         const isStoreCredit = paymentMethod.value === 'store_credit';
@@ -400,6 +437,7 @@
     if (Array.isArray(previousItems) && previousItems.length > 0) {
         previousItems.forEach((line) => addLine(line.product_id, line));
     }
+    updateCatalog();
     updateTotals();
     paymentMethod.dispatchEvent(new Event('change'));
 </script>

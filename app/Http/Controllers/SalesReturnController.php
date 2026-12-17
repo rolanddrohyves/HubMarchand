@@ -129,7 +129,7 @@ class SalesReturnController extends Controller
                 ]);
             }
 
-            if ($cashRefund > max(0, $order->paid_amount - $order->returns()->sum('cash_refund_amount'))) {
+            if ($cashRefund > max(0, $order->paid_amount - $order->trade_in_value - $order->returns()->sum('cash_refund_amount'))) {
                 throw ValidationException::withMessages([
                     'items' => 'Le remboursement dépasserait le montant encaissé sur cette commande.',
                 ]);

@@ -1,5 +1,212 @@
 const systemBrand = document.querySelector('[data-system-brand]');
 
+document.querySelectorAll('form[data-live-search]').forEach((form) => {
+    const searchInput = form.querySelector('[data-live-search-input]');
+
+    if (!(form instanceof HTMLFormElement) || !(searchInput instanceof HTMLInputElement)) {
+        throw new Error('A live-search form must contain a search input.');
+    }
+
+    let searchWasChanged = false;
+    let searchTimeout;
+
+    searchInput.addEventListener('input', () => {
+        searchWasChanged = true;
+    });
+
+    form.addEventListener('focusin', () => window.clearTimeout(searchTimeout));
+
+    form.addEventListener('focusout', (event) => {
+        if (!searchWasChanged || (event.relatedTarget instanceof Node && form.contains(event.relatedTarget))) {
+            return;
+        }
+
+        searchTimeout = window.setTimeout(() => {
+            searchWasChanged = false;
+            form.requestSubmit();
+        });
+    });
+
+    form.addEventListener('submit', () => {
+        window.clearTimeout(searchTimeout);
+        searchWasChanged = false;
+    });
+});
+
+document.querySelectorAll('[data-product-live-search]').forEach((searchInput) => {
+    const searchContainer = searchInput.closest('[data-product-search]');
+    const searchForm = searchInput.closest('form');
+    const searchSection = searchInput.closest('section');
+    const resultsPanel = searchSection?.querySelector('[data-product-search-results]');
+    const resultsList = resultsPanel?.querySelector('[data-product-search-list]');
+    const resultsStatus = resultsPanel?.querySelector('[data-product-search-status]');
+    const catalogDefault = searchSection?.querySelector('[data-product-catalog-default]');
+
+    if (
+        !(searchInput instanceof HTMLInputElement)
+        || !(searchContainer instanceof HTMLElement)
+        || !(searchForm instanceof HTMLFormElement)
+        || !(resultsPanel instanceof HTMLElement)
+        || !(resultsList instanceof HTMLUListElement)
+        || !(resultsStatus instanceof HTMLElement)
+        || !(catalogDefault instanceof HTMLElement)
+    ) {
+        throw new Error('The product search input must be connected to a results panel.');
+    }
+
+    let searchTimeout;
+    let activeRequest;
+
+    const closeResults = () => {
+        resultsPanel.hidden = true;
+        catalogDefault.hidden = false;
+        searchInput.setAttribute('aria-expanded', 'false');
+        resultsList.replaceChildren();
+        resultsStatus.textContent = '';
+    };
+
+    const showResults = () => {
+        resultsPanel.hidden = false;
+        catalogDefault.hidden = true;
+        searchInput.setAttribute('aria-expanded', 'true');
+    };
+
+    const renderProducts = (products, searchTerm) => {
+        resultsList.replaceChildren();
+
+        if (products.length === 0) {
+            resultsStatus.textContent = `Aucun article ne correspond à « ${searchTerm} ».`;
+            return;
+        }
+
+        resultsStatus.textContent = '';
+
+        products.forEach((product) => {
+            const listItem = document.createElement('li');
+            const link = document.createElement('a');
+            const image = document.createElement('span');
+            const details = document.createElement('span');
+            const name = document.createElement('span');
+            const reference = document.createElement('span');
+            const stock = document.createElement('span');
+
+            link.href = product.url;
+            link.className = 'flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none';
+            image.className = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-sm font-bold text-slate-400';
+            if (product.image_url) {
+                const productImage = document.createElement('img');
+                productImage.src = product.image_url;
+                productImage.alt = '';
+                productImage.className = 'h-full w-full object-cover';
+                image.append(productImage);
+            } else {
+                image.textContent = product.name.trim().charAt(0).toUpperCase();
+            }
+            details.className = 'grid min-w-0 flex-1 gap-1';
+            name.className = 'truncate text-sm font-semibold text-slate-900';
+            name.textContent = product.name;
+            reference.className = 'truncate text-xs text-slate-500';
+            reference.textContent = `${product.sku}${product.category ? ` · ${product.category}` : ''}`;
+            stock.className = 'shrink-0 text-xs font-medium text-slate-600';
+            stock.textContent = `${product.stock} ${product.unit} · ${new Intl.NumberFormat('fr-FR').format(product.unit_price)} F`;
+
+            details.append(name, reference);
+            link.append(image, details, stock);
+            listItem.append(link);
+            resultsList.append(listItem);
+        });
+
+        resultsStatus.textContent = `${products.length} résultat(s)${products.length === 12 ? ' · Affinez la recherche pour plus de précision.' : ''}`;
+    };
+
+    searchInput.addEventListener('input', () => {
+        window.clearTimeout(searchTimeout);
+        activeRequest?.abort();
+
+        const searchTerm = searchInput.value.trim();
+
+        if (!searchTerm) {
+            closeResults();
+
+            const currentUrl = new URL(window.location.href);
+            if (currentUrl.searchParams.has('search')) {
+                currentUrl.searchParams.delete('search');
+                currentUrl.searchParams.delete('page');
+                window.location.assign(currentUrl);
+            }
+
+            return;
+        }
+
+        showResults();
+        resultsList.replaceChildren();
+        resultsStatus.textContent = 'Recherche en cours…';
+
+        searchTimeout = window.setTimeout(async () => {
+            const request = new AbortController();
+            activeRequest = request;
+
+            try {
+                const url = new URL(searchInput.dataset.searchUrl, window.location.origin);
+                url.searchParams.set('q', searchTerm);
+
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    signal: request.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Product search failed with status ${response.status}.`);
+                }
+
+                const payload = await response.json();
+
+                if (activeRequest !== request || searchInput.value.trim() !== searchTerm) {
+                    return;
+                }
+
+                if (!Array.isArray(payload.products)) {
+                    throw new Error('Product search returned an invalid response.');
+                }
+
+                renderProducts(payload.products, searchTerm);
+            } catch (error) {
+                if (activeRequest !== request || searchInput.value.trim() !== searchTerm) {
+                    return;
+                }
+
+                if (error instanceof DOMException && error.name === 'AbortError') {
+                    return;
+                }
+
+                console.error('Unable to search products.', error);
+                resultsList.replaceChildren();
+                resultsStatus.textContent = 'La recherche est momentanément indisponible.';
+            }
+        }, 150);
+    });
+
+    searchForm.addEventListener('submit', (event) => {
+        if (!searchInput.value.trim()) {
+            return;
+        }
+
+        event.preventDefault();
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    searchInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            searchInput.value = '';
+            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    });
+
+    if (searchInput.value.trim()) {
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+});
+
 if (systemBrand instanceof HTMLElement) {
     const brandColors = {
         '--brand-primary': systemBrand.dataset.brandPrimary,

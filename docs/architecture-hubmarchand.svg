@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title description">
+  <title id="title">Architecture logique de HubMarchand</title>
+  <desc id="description">Flux du navigateur à l'application Laravel, aux services métier, à la base de données et au stockage des fichiers.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#64748b"/>
+    </marker>
+    <style>
+      .title { font: 700 30px sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 16px sans-serif; fill: #475569; }
+      .group { font: 700 18px sans-serif; fill: #334155; }
+      .node-title { font: 700 17px sans-serif; fill: #0f172a; }
+      .node-text { font: 400 14px sans-serif; fill: #334155; }
+      .note { font: 400 13px sans-serif; fill: #475569; }
+      .connector { fill: none; stroke: #64748b; stroke-width: 2.5; marker-end: url(#arrow); }
+      .optional { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 8 7; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1440" height="920" fill="#f8fafc"/>
+  <text x="64" y="58" class="title">HubMarchand | Architecture logique</text>
+  <text x="64" y="88" class="subtitle">Application web monolithique Laravel avec contexte boutique et modules métier.</text>
+
+  <rect x="64" y="122" width="1312" height="112" rx="18" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="2"/>
+  <text x="88" y="154" class="group">Client</text>
+  <rect x="450" y="145" width="520" height="64" rx="14" fill="#ffffff" stroke="#38bdf8" stroke-width="2"/>
+  <text x="710" y="172" text-anchor="middle" class="node-title">Navigateur web</text>
+  <text x="710" y="193" text-anchor="middle" class="node-text">Pages adaptatives, formulaires, recherche et interactions JavaScript</text>
+
+  <rect x="64" y="270" width="1312" height="470" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+  <text x="88" y="304" class="group">Application Laravel | PHP 8.3+</text>
+
+  <rect x="100" y="344" width="250" height="120" rx="14" fill="#ffffff" stroke="#60a5fa" stroke-width="2"/>
+  <text x="225" y="378" text-anchor="middle" class="node-title">Interface</text>
+  <text x="225" y="404" text-anchor="middle" class="node-text">Blade, Tailwind CSS</text>
+  <text x="225" y="426" text-anchor="middle" class="node-text">Vite et JavaScript</text>
+  <text x="225" y="448" text-anchor="middle" class="node-text">Caisse, stocks, rapports</text>
+
+  <rect x="405" y="344" width="250" height="120" rx="14" fill="#ffffff" stroke="#60a5fa" stroke-width="2"/>
+  <text x="530" y="378" text-anchor="middle" class="node-title">Routes et middleware</text>
+  <text x="530" y="404" text-anchor="middle" class="node-text">Connexion et session</text>
+  <text x="530" y="426" text-anchor="middle" class="node-text">Rôle, module, boutique active</text>
+  <text x="530" y="448" text-anchor="middle" class="node-text">Super-administration</text>
+
+  <rect x="710" y="344" width="250" height="120" rx="14" fill="#ffffff" stroke="#60a5fa" stroke-width="2"/>
+  <text x="835" y="378" text-anchor="middle" class="node-title">Contrôleurs</text>
+  <text x="835" y="404" text-anchor="middle" class="node-text">Reçoivent et valident</text>
+  <text x="835" y="426" text-anchor="middle" class="node-text">les demandes web</text>
+  <text x="835" y="448" text-anchor="middle" class="node-text">Retour HTML ou JSON</text>
+
+  <rect x="1015" y="344" width="310" height="120" rx="14" fill="#ffffff" stroke="#60a5fa" stroke-width="2"/>
+  <text x="1170" y="378" text-anchor="middle" class="node-title">Services métier</text>
+  <text x="1170" y="404" text-anchor="middle" class="node-text">Stock, caisse, troc, accès</text>
+  <text x="1170" y="426" text-anchor="middle" class="node-text">Suppression, rapports, abonnements</text>
+  <text x="1170" y="448" text-anchor="middle" class="node-text">Transactions et règles réutilisées</text>
+
+  <path d="M710 234v70H530v40" class="connector"/>
+  <path d="M655 404h55" class="connector"/>
+  <path d="M960 404h55" class="connector"/>
+  <path d="M835 464v28H225v-28" class="optional"/>
+  <path d="M225 344v-78H710v-57" class="optional"/>
+
+  <rect x="100" y="530" width="1225" height="164" rx="14" fill="#ffffff" stroke="#60a5fa" stroke-width="2"/>
+  <text x="128" y="564" class="node-title">Modèles Eloquent et périmètre boutique</text>
+  <text x="128" y="594" class="node-text">Utilisateurs · boutiques · produits · fournisseurs · mouvements de stock · commandes · lignes de commande</text>
+  <text x="128" y="620" class="node-text">Clients · paiements · retours · livraisons · dépenses · documents B2B · abonnements · audit</text>
+  <text x="128" y="655" class="note">Les données métier d'une boutique sont reliées à son store_id; les autorisations sont vérifiées côté serveur.</text>
+  <path d="M1170 464v38H720v28" class="connector"/>
+
+  <rect x="64" y="778" width="630" height="100" rx="16" fill="#dcfce7" stroke="#4ade80" stroke-width="2"/>
+  <text x="92" y="812" class="node-title">Base relationnelle</text>
+  <text x="92" y="839" class="node-text">SQLite dans l'exemple d'environnement; pilotes SQL configurables</text>
+  <text x="92" y="860" class="note">Sessions, cache et files d'attente peuvent utiliser le stockage base de données.</text>
+
+  <rect x="750" y="778" width="626" height="100" rx="16" fill="#fef3c7" stroke="#fbbf24" stroke-width="2"/>
+  <text x="778" y="812" class="node-title">Fichiers et services configurables</text>
+  <text x="778" y="839" class="node-text">Images et documents sur disque public; SMTP selon l'environnement</text>
+  <text x="778" y="860" class="note">Paiements externes désactivés par défaut; aucun fournisseur IA externe appelé.</text>
+
+  <path d="M520 694v34H380v50" class="connector"/>
+  <path d="M865 694v34h195v50" class="connector"/>
+  <path d="M1170 464v257h-110v57" class="optional"/>
+</svg>

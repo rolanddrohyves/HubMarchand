@@ -70,7 +70,7 @@ test('courier settlements record the payment method and receipt date', function 
     expect(DeliverySettlement::query()->where('store_id', $store->id)->sum('amount'))->toBe(18500);
     $this->actingAs($user)->get('/livraisons')
         ->assertOk()
-        ->assertSee('Derniers versements livreurs')
+        ->assertSee('Versements reçus des livreurs')
         ->assertSee('Mobile Money')
         ->assertSee('Versement du jour');
 });

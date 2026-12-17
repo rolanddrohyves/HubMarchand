@@ -75,10 +75,12 @@ test('billing dashboard summarizes invoices and filters documents by search, typ
         ->assertSee('25 000 F CFA')
         ->assertSee('20 000 F CFA')
         ->assertSee('Devis actifs')
-        ->assertSee('Échéances dépassées')
+        ->assertSee('Paiements en retard')
         ->assertSee('FAC-BAOBAB-001')
         ->assertSee('DEV-BAOBAB-001')
         ->assertSee('<dialog id="document-modal"', false)
+        ->assertSee('data-live-search', false)
+        ->assertSee('data-live-search-input', false)
         ->assertSee('id="open-document-modal"', false);
 
     $this->get(route('billing.index', [

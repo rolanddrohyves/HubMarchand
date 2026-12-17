@@ -4,6 +4,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\Store;
+use App\Models\SubscriptionPlan;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
@@ -16,18 +17,30 @@ test('authenticated user can open the register and order list', function () {
     $user = User::factory()->create();
     $store = Store::factory()->create(['user_id' => $user->id]);
     Product::factory()->create(['store_id' => $store->id, 'stock_quantity' => 10]);
+    Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Montre de troc avec photo',
+        'stock_quantity' => 2,
+        'is_trade_item' => true,
+        'image_path' => 'products/montre-troc.png',
+    ]);
     $outOfStock = Product::factory()->create(['store_id' => $store->id, 'name' => 'Produit en rupture', 'stock_quantity' => 0]);
 
     $response = $this->actingAs($user)->get('/caisse');
 
     $response->assertOk()
-        ->assertSee('Point de vente')
+        ->assertSee('Caisse')
         ->assertSee('Commandes')
         ->assertSee('Produit en rupture')
+        ->assertSee('storage/products/montre-troc.png')
+        ->assertSee('data-trade-item="true"', false)
+        ->assertSee('name="transaction_type"', false)
+        ->assertSee('name="trade_in_value"', false)
         ->assertSee('data-stock="0"', false)
         ->assertSee('name="items[__INDEX__][unit_price]"', false)
         ->assertSee('name="items[__INDEX__][discount_type]"', false)
-        ->assertSee('name="discount_type"', false)
+        ->assertDontSee('name="discount_type"', false)
+        ->assertDontSee('Réduction sur le panier')
         ->assertSee('id="product-search"', false);
 });
 
@@ -58,6 +71,138 @@ test('pos sale decreases stock and records a paid order', function () {
         'source' => 'pos',
     ]);
     $this->assertDatabaseHas('stock_movements', ['product_id' => $product->id, 'type' => 'exit', 'quantity' => 3, 'stock_after' => 7]);
+});
+
+test('cashier records a trade, receives the customers item, and charges the remaining amount', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $tradeArticle = Product::factory()->create([
+        'store_id' => $store->id,
+        'name' => 'Ordinateur du marchand',
+        'is_trade_item' => true,
+        'stock_quantity' => 2,
+        'purchase_price' => 60000,
+        'unit_price' => 100000,
+    ]);
+
+    $response = $this->actingAs($user)->post('/caisse/commandes', [
+        'source' => 'pos',
+        'transaction_type' => 'trade',
+        'payment_status' => 'paid',
+        'payment_method' => 'cash',
+        'customer_name' => 'Client du troc',
+        'trade_in_name' => 'Téléphone du client',
+        'trade_in_barcode' => '1234509876',
+        'trade_in_value' => 50000,
+        'items' => [['product_id' => $tradeArticle->id, 'quantity' => 1]],
+    ]);
+
+    $response->assertRedirect('/caisse')->assertSessionHasNoErrors();
+    $order = SalesOrder::query()->where('store_id', $store->id)->firstOrFail();
+    $receivedArticle = Product::query()->where('store_id', $store->id)->where('name', 'Téléphone du client')->firstOrFail();
+    expect($tradeArticle->fresh()->stock_quantity)->toBe(1)
+        ->and($order->transaction_type)->toBe('trade')
+        ->and($order->total_amount)->toBe(100000)
+        ->and($order->trade_in_value)->toBe(50000)
+        ->and($order->paid_amount)->toBe(100000)
+        ->and($order->trade_in_product_id)->toBe($receivedArticle->id)
+        ->and($receivedArticle->is_trade_item)->toBeTrue()
+        ->and($receivedArticle->stock_quantity)->toBe(1)
+        ->and($receivedArticle->purchase_price)->toBe(50000)
+        ->and($receivedArticle->barcode)->toBe('1234509876');
+    $this->assertDatabaseHas('stock_movements', [
+        'product_id' => $receivedArticle->id,
+        'type' => 'entry',
+        'quantity' => 1,
+        'stock_after' => 1,
+    ]);
+
+    $this->actingAs($user)->get(route('pos.orders.show', $order))
+        ->assertOk()
+        ->assertSee('Article reçu : Téléphone du client')
+        ->assertSee('Montant encaissé')
+        ->assertSee('50 000 F CFA');
+});
+
+test('cashier rejects a trade article in a simple sale without changing stock', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $tradeArticle = Product::factory()->create([
+        'store_id' => $store->id,
+        'is_trade_item' => true,
+        'stock_quantity' => 3,
+    ]);
+
+    $response = $this->actingAs($user)->post('/caisse/commandes', [
+        'source' => 'pos',
+        'transaction_type' => 'sale',
+        'payment_status' => 'paid',
+        'items' => [['product_id' => $tradeArticle->id, 'quantity' => 1]],
+    ]);
+
+    $response->assertSessionHasErrors([
+        'items' => 'Une vente simple ne peut pas contenir un article réservé au troc.',
+    ]);
+    expect($tradeArticle->fresh()->stock_quantity)->toBe(3);
+    $this->assertDatabaseMissing('sales_orders', ['store_id' => $store->id]);
+    $this->assertDatabaseMissing('stock_movements', ['product_id' => $tradeArticle->id, 'type' => 'exit']);
+});
+
+test('cashier rejects a trade-in value above the order total without receiving the item', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $tradeArticle = Product::factory()->create([
+        'store_id' => $store->id,
+        'is_trade_item' => true,
+        'stock_quantity' => 2,
+        'unit_price' => 40000,
+    ]);
+
+    $response = $this->actingAs($user)->post('/caisse/commandes', [
+        'source' => 'pos',
+        'transaction_type' => 'trade',
+        'payment_status' => 'paid',
+        'trade_in_name' => 'Article reçu',
+        'trade_in_value' => 50000,
+        'items' => [['product_id' => $tradeArticle->id, 'quantity' => 1]],
+    ]);
+
+    $response->assertSessionHasErrors([
+        'trade_in_value' => 'La valeur de l’article reçu ne peut pas dépasser le total de la commande.',
+    ]);
+    expect($tradeArticle->fresh()->stock_quantity)->toBe(2);
+    $this->assertDatabaseMissing('sales_orders', ['store_id' => $store->id]);
+    $this->assertDatabaseMissing('products', ['store_id' => $store->id, 'name' => 'Article reçu']);
+});
+
+test('cashier cannot receive a trade article when the product allowance is full', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $plan = SubscriptionPlan::create([
+        'name' => 'Forfait limité',
+        'product_limit' => 1,
+        'is_active' => true,
+    ]);
+    $store->update(['subscription_plan_id' => $plan->id]);
+    $tradeArticle = Product::factory()->create([
+        'store_id' => $store->id,
+        'is_trade_item' => true,
+        'stock_quantity' => 2,
+    ]);
+
+    $response = $this->actingAs($user)->post('/caisse/commandes', [
+        'source' => 'pos',
+        'transaction_type' => 'trade',
+        'payment_status' => 'paid',
+        'trade_in_name' => 'Article reçu',
+        'trade_in_value' => 1000,
+        'items' => [['product_id' => $tradeArticle->id, 'quantity' => 1]],
+    ]);
+
+    $response->assertSessionHasErrors('trade_in_name');
+    expect($tradeArticle->fresh()->stock_quantity)->toBe(2);
+    $this->assertDatabaseMissing('sales_orders', ['store_id' => $store->id]);
+    $this->assertDatabaseMissing('products', ['store_id' => $store->id, 'name' => 'Article reçu']);
 });
 
 test('cashier saves negotiated prices and item and order discounts in the payable total', function () {

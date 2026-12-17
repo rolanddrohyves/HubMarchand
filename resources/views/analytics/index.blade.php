@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analytique - {{ $store->name }}</title>
+    <title>Rapports - {{ $store->name }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
@@ -16,7 +16,7 @@
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header class="mb-7 flex flex-wrap items-end justify-between gap-5">
             <div>
-                <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">{{ $store->name }} <span class="px-1 text-slate-300">/</span> Pilotage</p>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">{{ $store->name }} <span class="px-1 text-slate-300">/</span> Activité</p>
                 <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vue d’ensemble</h1>
                 <p class="mt-2 text-sm text-slate-600">Suivez la performance de votre boutique et repérez rapidement les priorités.</p>
             </div>
@@ -111,7 +111,7 @@
                     </span>
                 </div>
                 <p class="mt-4 text-2xl font-bold tracking-tight text-slate-950">{{ number_format($averageBasket, 0, ',', ' ') }} <span class="text-sm font-semibold text-slate-500">{{ $currencyLabel }}</span></p>
-                <p class="mt-2 text-xs text-slate-500">CA net moyen par vente</p>
+                <p class="mt-2 text-xs text-slate-500">Montant net moyen par vente</p>
             </article>
 
             <article class="rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 bg-white p-5 shadow-sm">
@@ -195,12 +195,12 @@
                         </p>
                     </div>
                     <div>
-                        <p class="text-xs text-slate-400">Taux de marge brute</p>
+                        <p class="text-xs text-slate-400">Marge sur les ventes</p>
                         <p class="mt-1 font-bold">{{ number_format($marginRate * 100, 1, ',', ' ') }} %</p>
                     </div>
                 </div>
                 <div class="mt-5 rounded-xl bg-white/5 p-4">
-                    <p class="text-xs text-slate-400">Seuil de rentabilité estimé</p>
+                    <p class="text-xs text-slate-400">Ventes nécessaires pour couvrir les dépenses</p>
                     <p class="mt-1 text-lg font-bold text-cyan-300">{{ $breakEven === null ? 'À déterminer' : number_format($breakEven, 0, ',', ' ').' '.$currencyLabel }}</p>
                     <p class="mt-1 text-xs leading-5 text-slate-400">Ventes nécessaires pour couvrir les dépenses déclarées au taux de marge actuel.</p>
                 </div>
@@ -210,21 +210,21 @@
         <section class="mt-6">
             <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
                 <div>
-                    <h2 class="text-xl font-bold text-slate-950">Santé du stock</h2>
+                    <h2 class="text-xl font-bold text-slate-950">État du stock</h2>
                     <p class="mt-1 text-sm text-slate-500">Quantités physiques et valeur estimée au prix d’achat.</p>
                 </div>
                 <a href="{{ route('inventory.index') }}" class="text-sm font-semibold text-cyan-700 hover:text-cyan-900">Ouvrir les stocks <span aria-hidden="true">→</span></a>
             </div>
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm text-slate-500">Références produits</p>
+                    <p class="text-sm text-slate-500">Produits suivis</p>
                     <p class="mt-3 text-2xl font-bold">{{ number_format($productCount, 0, ',', ' ') }}</p>
                     <p class="mt-1 text-xs text-slate-500">{{ number_format($activeProductCount, 0, ',', ' ') }} actives</p>
                 </article>
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <p class="text-sm text-slate-500">Unités en stock</p>
                     <p class="mt-3 text-2xl font-bold">{{ number_format($stockUnits, 0, ',', ' ') }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Variantes comprises · kits non dupliqués</p>
+                    <p class="mt-1 text-xs text-slate-500">Variantes comprises · packs comptés une seule fois</p>
                 </article>
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <p class="text-sm text-slate-500">Valeur du stock</p>
@@ -247,31 +247,31 @@
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-bold text-slate-950">Produits à surveiller</h2>
-                        <p class="mt-1 text-sm text-slate-500">{{ $lowStockCount }} référence(s) au seuil minimum ou en dessous.</p>
+                        <p class="mt-1 text-sm text-slate-500">Produits au stock minimum ou en dessous : {{ $lowStockCount }}.</p>
                     </div>
-                    <a href="{{ route('inventory.index', ['stock' => 'low']) }}" class="shrink-0 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Réapprovisionnement</a>
+                    <a href="{{ route('inventory.index', ['stock' => 'low']) }}" class="shrink-0 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Voir les produits à réapprovisionner</a>
                 </div>
                 <div class="mt-4 divide-y divide-slate-100">
                     @forelse ($lowStockProducts as $product)
                         <div class="flex items-center justify-between gap-4 py-3">
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-semibold text-slate-800">{{ $product->name }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">SKU {{ $product->sku }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">Référence : {{ $product->sku }}</p>
                             </div>
                             <div class="shrink-0 text-right">
                                 <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">À réapprovisionner</span>
                             </div>
                         </div>
                     @empty
-                        <p class="py-8 text-center text-sm text-slate-500">Aucun produit actif n’est sous son seuil de réapprovisionnement.</p>
+                        <p class="py-8 text-center text-sm text-slate-500">Aucun produit actif n’est sous le stock minimum.</p>
                     @endforelse
                 </div>
             </article>
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-lg font-bold text-slate-950">Relation client</h2>
-                        <p class="mt-1 text-sm text-slate-500">Votre base de clients</p>
+                        <h2 class="text-lg font-bold text-slate-950">Vos clients</h2>
+                        <p class="mt-1 text-sm text-slate-500">Clients enregistrés dans la boutique</p>
                     </div>
                     <svg class="h-6 w-6 text-cyan-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </div>
@@ -443,10 +443,11 @@
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 @foreach ([
                     ['sales', 'Ventes', 'Commandes, chiffre d’affaires et encaissements.', 'text-cyan-700'],
+                    ['trade', 'Troc', 'Échanges, valeur reçue et solde restant à régler.', 'text-amber-700'],
                     ['stock', 'Stock', 'Disponibilités, valeur, alertes et mouvements.', 'text-amber-700'],
                     ['customers', 'Clients', 'Activité d’achat, fidélité et nouveaux clients.', 'text-indigo-700'],
                     ['expenses', 'Dépenses', 'Détail des frais et répartition par catégorie.', 'text-rose-700'],
-                    ['profit', 'Rentabilité', 'Marge brute, bénéfice net et seuil de rentabilité.', 'text-emerald-700'],
+                    ['profit', 'Bénéfices et dépenses', 'Marge brute, bénéfice estimé et ventes nécessaires pour couvrir les dépenses.', 'text-emerald-700'],
                     ['payments', 'Paiements', 'Modes de règlement, crédits et soldes à recevoir.', 'text-violet-700'],
                     ['returns', 'Retours', 'Remboursements, dettes réduites et avoirs émis.', 'text-orange-700'],
                     ['products', 'Produits', 'Classement des références par ventes et marge.', 'text-sky-700'],

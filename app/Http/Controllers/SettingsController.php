@@ -21,13 +21,29 @@ class SettingsController extends Controller
         $members = $store->members()->where('id', '<>', request()->user()->id)->latest()->get();
         $pendingActionRequests = $store->actionRequests()
             ->with('requester')
+            ->where('requested_by', '<>', $store->user_id)
             ->where('status', 'pending')
             ->latest()
+            ->get();
+        $platformProductDeletionRequests = $store->actionRequests()
+            ->with('reviewer')
+            ->where('requested_by', $store->user_id)
+            ->where('subject_type', 'product')
+            ->latest()
+            ->limit(10)
             ->get();
         $modules = $this->modules();
         $timezones = DateTimeZone::listIdentifiers(DateTimeZone::ALL);
 
-        return view('Settings.config', compact('store', 'members', 'modules', 'timezones', 'pendingActionRequests', 'roles'));
+        return view('Settings.config', compact(
+            'store',
+            'members',
+            'modules',
+            'timezones',
+            'pendingActionRequests',
+            'platformProductDeletionRequests',
+            'roles',
+        ));
     }
 
     public function update(Request $request): RedirectResponse
@@ -126,14 +142,14 @@ class SettingsController extends Controller
     private function modules(): array
     {
         return [
-            'stock' => ['name' => 'Gestion des Stocks', 'description' => 'Produits, inventaire et fournisseurs.'],
-            'pos' => ['name' => 'Interface de Caisse POS', 'description' => 'Ventes en magasin et commandes.'],
-            'analytics' => ['name' => 'Analytique & Rapports', 'description' => 'Chiffre d’affaires, marges et dépenses.'],
-            'shop' => ['name' => 'E-commerce', 'description' => 'Boutique en ligne et commandes web.'],
-            'crm' => ['name' => 'Clientèle & B2B', 'description' => 'Clients, crédits et relances.'],
-            'delivery' => ['name' => 'Gestion des Livraisons', 'description' => 'Zones, livreurs et bordereaux.'],
-            'invoice' => ['name' => 'Facturation B2B', 'description' => 'Devis, factures et remises professionnelles.'],
-            'copilot' => ['name' => 'Assistant Marchand', 'description' => 'Aide à l’analyse de votre activité.'],
+            'stock' => ['name' => 'Gestion du stock', 'description' => 'Produits, quantités disponibles et fournisseurs.'],
+            'pos' => ['name' => 'Caisse', 'description' => 'Ventes en boutique et commandes.'],
+            'analytics' => ['name' => 'Ventes et résultats', 'description' => 'Chiffre d’affaires, marges et dépenses.'],
+            'shop' => ['name' => 'Boutique en ligne', 'description' => 'Produits vendus en ligne et commandes reçues.'],
+            'crm' => ['name' => 'Clients et fidélité', 'description' => 'Clients, achats et paiements à recevoir.'],
+            'delivery' => ['name' => 'Livraisons', 'description' => 'Zones, livreurs et paiements remis.'],
+            'invoice' => ['name' => 'Devis et factures', 'description' => 'Documents de vente pour vos clients professionnels.'],
+            'copilot' => ['name' => 'Assistant du commerçant', 'description' => 'Aide pour vos produits et votre activité.'],
         ];
     }
 }

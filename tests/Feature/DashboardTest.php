@@ -17,9 +17,9 @@ test('homepage shows only store modules instead of dashboard metrics', function 
     $response = $this->actingAs($user)->get('/accueil');
 
     $response->assertOk()
-        ->assertSee('Vos modules')
-        ->assertSee('Gestion des Stocks')
-        ->assertSee('Interface de Caisse POS')
+        ->assertSee('Vos outils de gestion')
+        ->assertSee('Gestion du stock')
+        ->assertSee('Caisse')
         ->assertSee(route('inventory.index'))
         ->assertDontSee('Navigation des modules')
         ->assertDontSee('Vue d’ensemble')
@@ -38,9 +38,9 @@ test('homepage keeps disabled modules visible but prevents opening them', functi
     $response = $this->actingAs($user)->get('/accueil');
 
     $response->assertOk()
-        ->assertSee('Gestion des Stocks')
+        ->assertSee('Gestion du stock')
         ->assertSee(route('inventory.index'))
-        ->assertSee('Interface de Caisse POS')
+        ->assertSee('Caisse')
         ->assertSee('Non disponible')
         ->assertDontSee(route('pos.index'));
 });

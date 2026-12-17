@@ -12,6 +12,11 @@
         @if (session('status'))
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{{ session('status') }}</div>
         @endif
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+                <ul class="list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
 
         <header class="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
             <div class="flex min-w-0 items-center gap-4">
@@ -58,6 +63,7 @@
                 <p class="mt-1 text-sm text-slate-600">Boutique créée le {{ $store->created_at->format('d/m/Y') }}</p>
             </article>
         </section>
+
     </main>
 </body>
 </html>

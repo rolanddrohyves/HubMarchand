@@ -6,8 +6,9 @@
 
 **Le compagnon de travail du marchand, de son équipe et de l’administration de la plateforme**
 
-Édition 2.0 · Décembre 2026  
-Stocks · Ventes · Clients · Boutique en ligne · Pilotage
+Édition 3.0 · Catalogue, troc et pilotage
+
+Stocks · Ventes · Troc · Clients · Boutique en ligne · Architecture
 
 > **Une idée simple :** une donnée bien saisie une seule fois aide toute la boutique à mieux vendre, mieux servir et mieux décider.
 
@@ -28,7 +29,7 @@ Les menus visibles dépendent du rôle connecté, du forfait de la boutique et d
 - **05** · [Construire un catalogue fiable](#5-construire-un-catalogue-fiable)
 - **06** · [Acheter et réapprovisionner](#6-acheter-et-réapprovisionner)
 - **07** · [Vendre à la caisse](#7-vendre-à-la-caisse)
-- **08** · [Clôturer et contrôler la caisse](#8-clôturer-et-contrôler-la-caisse)
+- **08** · [Suivre les règlements et contrôler les encaissements](#8-suivre-les-règlements-et-contrôler-les-encaissements)
 - **09** · [Connaître ses clients et suivre les crédits](#9-connaître-ses-clients-et-suivre-les-crédits)
 - **10** · [Développer sa boutique en ligne](#10-développer-sa-boutique-en-ligne)
 - **11** · [Préparer et livrer les commandes](#11-préparer-et-livrer-les-commandes)
@@ -38,6 +39,7 @@ Les menus visibles dépendent du rôle connecté, du forfait de la boutique et d
 - **15** · [Dialoguer avec l’assistance](#15-dialoguer-avec-lassistance)
 - **16** · [Administrer la plateforme](#16-administrer-la-plateforme)
 - **17** · [Routines conseillées et dépannage](#17-routines-conseillées-et-dépannage)
+- **18** · [Architecture technique](#18-architecture-technique)
 
 ---
 
@@ -148,13 +150,38 @@ Le module **Stocks** rassemble le catalogue, les quantités disponibles, les seu
 ### Créer une fiche produit
 
 1. Ouvrez **Stocks** et choisissez **Ajouter un produit**.
-2. Renseignez le nom, la référence / SKU, l’unité, le stock initial, le seuil minimum, le prix d’achat et le prix de vente.
-3. Ajoutez si utile un code-barres, une catégorie, une marque, une description et une photo.
-4. Pour un produit vendu en plusieurs tailles ou couleurs, ajoutez des variantes.
-5. Pour un lot ou un kit, choisissez un stock autonome ou une composition liée, puis indiquez les composants et les quantités nécessaires.
-6. Enregistrez, puis vérifiez la fiche dans le catalogue.
+2. Renseignez le nom, la référence / SKU, le code-barres s’il existe, l’unité, le stock initial, le seuil minimum, le prix d’achat et le prix de vente.
+3. Renseignez la provenance de l’article. Choisissez un fournisseur déjà enregistré ou saisissez le nom du fournisseur / de la personne qui l’a fourni.
+4. Ajoutez une photo, une catégorie, une marque et une description pour faciliter l’identification du produit.
+5. Pour un produit vendu en plusieurs tailles ou couleurs, ajoutez des variantes.
+6. Pour un lot ou un kit, choisissez un stock autonome ou une composition liée, puis indiquez les composants et les quantités nécessaires.
+7. Enregistrez, puis vérifiez la fiche dans le catalogue.
 
-Une référence lisible et un prix d’achat actualisé rendent les recherches et les rapports plus utiles. Évitez de créer plusieurs fiches pour la même référence.
+Une référence lisible et un prix d’achat actualisé rendent les recherches et les rapports plus utiles. La recherche du catalogue filtre les résultats dès la saisie et vous laisse sur la page **Stocks**. Évitez de créer plusieurs fiches pour la même référence.
+
+![Catalogue des stocks et recherche par nom, référence ou code-barres](screenshots/12-stocks-actuel.png)
+
+*Figure 1 — Catalogue des stocks : accès au produit simple, au troc et à la recherche.*
+
+### Ajouter ou convertir un article en article de troc
+
+Un article de troc est un article reçu en échange d’un autre article. Il est distinct d’un produit vendu en vente simple.
+
+- Pour en créer un directement, choisissez **Ajouter un article de troc** dans **Stocks**, puis complétez sa fiche, sa valeur et les informations obligatoires de provenance et de fournisseur.
+- Pour convertir une fiche existante, ouvrez **Modifier le produit**, activez le type **Article de troc**, renseignez sa valeur de troc puis enregistrez. Vérifiez la fiche et le stock après la modification.
+- Un article de troc conserve une photo comme les autres produits. Lorsqu’une photo est remplacée dans le formulaire de modification, c’est la nouvelle photo qui est affichée dans le catalogue et à la caisse.
+- Le code-barres se renseigne dans le formulaire lorsqu’il est disponible. La recherche du catalogue accepte le nom, la référence, le code-barres ou la catégorie.
+
+### Supprimer ou archiver un article
+
+Le motif est obligatoire avant toute suppression ou demande de suppression. Le comportement dépend du rôle et de l’historique de l’article :
+
+- Un article sans opération peut être supprimé par un marchand autorisé; l’application retire aussi sa photo du stockage.
+- Un article ayant des ventes, des trocs, des mouvements ou d’autres opérations est archivé par l’action du marchand afin de préserver les données : il devient inactif et n’est plus publié, mais son historique reste conservé.
+- Un membre de l’équipe qui ne possède pas le droit de suppression peut transmettre une demande motivée au responsable de la boutique.
+- Le Super Admin peut supprimer un article même avec un historique. L’action est réservée à ce rôle et consigne le motif dans le journal d’audit; les opérations historiques restent traçables.
+
+Vérifiez le nom de l’article et le motif avant de confirmer. L’archivage est préférable à la suppression lorsqu’une fiche doit rester consultable dans l’historique.
 
 ### Suivre les quantités
 
@@ -188,16 +215,23 @@ Le **Point de vente** sert à saisir une vente en magasin et à consulter l’hi
 
 ### Enregistrer une vente
 
-1. Ouvrez **Caisse** et recherchez un article par son nom ou sa référence, ou touchez sa carte.
-2. Ajoutez-le au panier. Les produits sans stock disponible ne peuvent pas être sélectionnés.
-3. Ajustez la quantité et vérifiez le prix unitaire. Le prix peut être ajusté au niveau de la ligne ; respectez la politique commerciale de la boutique.
-4. Choisissez un client enregistré ou laissez **Client comptoir**. Vous pouvez aussi saisir un nom.
-5. Choisissez l’origine de la commande si elle diffère de la vente en magasin : e-commerce ou réseaux sociaux.
-6. Appliquez, si nécessaire, une remise sur une ligne et/ou sur le panier. Vérifiez les montants calculés.
-7. Sélectionnez le moyen de paiement, l’état du paiement et, pour une vente à crédit, l’échéance.
-8. Si la vente doit être livrée, renseignez la zone, le livreur et l’adresse si ces informations sont connues.
-9. Contrôlez le total puis sélectionnez **Encaisser la vente**.
-10. Ouvrez la commande créée pour consulter son détail ou son document PDF.
+1. Ouvrez **Caisse** et choisissez le type **Vente simple** ou **Troc (échange)**.
+2. Recherchez un article en saisissant progressivement son nom ou sa référence, ou touchez sa carte. Les cartes affichent la photo du produit lorsqu’elle existe.
+3. Ajoutez-le au panier. Les produits sans stock disponible ne peuvent pas être sélectionnés. Le catalogue n’affiche que les articles correspondant au type de commande choisi.
+4. Ajustez la quantité et vérifiez le prix unitaire. Le prix peut être ajusté au niveau de la ligne ; respectez la politique commerciale de la boutique.
+5. Choisissez un client enregistré ou laissez **Client comptoir**. Vous pouvez aussi saisir un nom.
+6. Choisissez l’origine de la commande si elle diffère de la vente en magasin : e-commerce ou réseaux sociaux.
+7. Appliquez, si nécessaire, une remise sur une ligne et/ou sur le panier. Vérifiez les montants calculés.
+8. Sélectionnez le moyen de paiement, l’état du paiement et, pour une vente à crédit, l’échéance.
+9. Si la vente doit être livrée, renseignez la zone, le livreur et l’adresse si ces informations sont connues.
+10. Contrôlez le total puis sélectionnez **Encaisser la vente** ou **Valider le troc** selon le type choisi.
+11. Ouvrez la commande créée pour consulter son détail ou son document PDF.
+
+Pour un troc, renseignez le nom et la valeur estimée de l’article apporté par le client; le code-barres et la photo sont facultatifs. L’article reçu est ajouté au stock comme article de troc. Sa valeur ne peut pas dépasser le total des articles remis au client : seule la différence éventuelle reste à payer. Les articles proposés au client doivent eux-mêmes être classés comme articles de troc.
+
+![Écran de caisse avec le choix Vente simple / Troc et les champs de l’article reçu](screenshots/13-caisse-actuelle.png)
+
+*Figure 2 — À la caisse, le type de commande filtre le catalogue et affiche les champs du troc.*
 
 Une vente à crédit doit être rattachée au bon client pour faciliter le recouvrement. Le mode **Avoir client** utilise un avoir disponible. Ne confirmez pas avant d’avoir vérifié l’article, la quantité, le prix, les remises et le règlement.
 
@@ -209,25 +243,18 @@ La liste **Commandes récentes** affiche la référence, le client, la date, la 
 
 Depuis la commande, sélectionnez l’action de retour et renseignez les articles, quantités et montants concernés. Contrôlez ensuite l’impact sur le stock, le remboursement, l’avoir éventuel et l’historique du client. Les retours doivent suivre la politique commerciale de la boutique ; HubMarchand en conserve la trace.
 
-## 8. Clôturer et contrôler la caisse
+## 8. Suivre les règlements et contrôler les encaissements
 
-La clôture compare les montants attendus dans HubMarchand aux montants réellement comptés par moyen de paiement.
+La version actuelle ne propose pas de fonction de clôture quotidienne de caisse. Le suivi s’effectue à partir des commandes, de leurs paiements, des règlements de crédit, des retours et des versements de livreurs.
 
-1. Ouvrez **Clôture de caisse** et choisissez la date à traiter.
-2. Vérifiez la période affichée et les montants attendus, remboursements inclus.
-3. Comptez les fonds et saisissez le montant réel pour chaque moyen de paiement.
-4. Ajoutez une note si un écart nécessite une explication.
-5. Enregistrez, puis téléchargez le rapport PDF si nécessaire.
+1. Dans **Caisse**, consultez les commandes récentes et ouvrez chaque commande pour vérifier le total, le montant payé et le solde restant.
+2. Rattachez les ventes à crédit à une fiche client et précisez l’échéance lorsqu’elle est demandée.
+3. Enregistrez chaque règlement depuis la fiche du client, en précisant le montant et le mode de paiement; vérifiez ensuite le solde restant.
+4. Pour les commandes livrées, rapprochez les fonds remis par le livreur dans **Livraisons**.
+5. Utilisez les rapports **Paiements**, **Ventes**, **Retours** et **Troc** dans **Analytique** pour contrôler les résultats sur une période.
+6. Si votre boutique doit compter physiquement sa caisse, utilisez sa procédure interne : ce comptage n’est pas enregistré comme une clôture dans HubMarchand.
 
-**Règles importantes :**
-
-- La journée de caisse va de **22 h la veille à 22 h le jour choisi**. Une commande en ligne après 22 h est comptabilisée dans la clôture suivante.
-- Une clôture quotidienne est requise, même sans mouvement.
-- Lorsque la clôture précédente est due, la caisse et certaines opérations de règlement redirigent vers cette clôture avant de poursuivre.
-- Une clôture enregistrée est un instantané conservé : elle ne peut pas être modifiée.
-- Les montants attendus tiennent compte des ventes encaissées et des règlements de ventes à crédit enregistrés pour la période.
-
-Comptez les montants avant de valider. Si vous constatez une erreur après enregistrement, conservez le rapport et contactez le responsable de la boutique ou l’assistance.
+Les rapports s’appuient sur les opérations effectivement saisies. Corrigez une commande, un retour ou un règlement depuis le module concerné plutôt que de modifier un total de rapport.
 
 ## 9. Connaître ses clients et suivre les crédits
 
@@ -245,6 +272,10 @@ Le module **Clients** regroupe les fiches, les achats, les soldes et les crédit
 
 Ouvrez sa fiche pour retrouver l’historique des achats, les retours, les soldes dus, les échéances, les règlements, les avoirs disponibles et les relances déjà enregistrées.
 
+![Espace Clients de la boutique](screenshots/15-clients-actuel.png)
+
+*Figure 5 — Liste et accès aux fiches clients.*
+
 ### Enregistrer un règlement de dette
 
 1. Ouvrez la fiche du client.
@@ -253,7 +284,7 @@ Ouvrez sa fiche pour retrouver l’historique des achats, les retours, les solde
 4. Ajoutez une note si utile, puis enregistrez.
 5. Vérifiez le solde restant sur l’historique.
 
-Une relance enregistrée sert de trace de suivi. Elle ne signifie pas automatiquement qu’un SMS ou un e-mail a été envoyé. Les règlements et rapprochements sont soumis aux règles de clôture de caisse affichées par l’application.
+Une relance enregistrée sert de trace de suivi. Elle ne signifie pas automatiquement qu’un SMS ou un e-mail a été envoyé. Après un règlement, vérifiez le solde actualisé dans la fiche du client.
 
 ## 10. Développer sa boutique en ligne
 
@@ -270,6 +301,10 @@ Le module **E-commerce** permet de personnaliser la vitrine, de choisir les moye
 7. Enregistrez et utilisez **Prévisualiser la boutique** pour vérifier le résultat.
 
 La disponibilité d’un sous-domaine ou d’un domaine personnalisé dépend de la configuration de la plateforme. Vérifiez auprès de l’administration si l’adresse n’est pas encore accessible.
+
+![Paramètres de la boutique en ligne](screenshots/16-boutique-actuelle.png)
+
+*Figure 6 — Espace de gestion de la vitrine en ligne.*
 
 ### Publier un produit
 
@@ -293,6 +328,10 @@ Le module **Livraisons** réunit le suivi des colis, les livreurs, les zones tar
 6. Contrôlez les derniers versements et les montants encore détenus.
 
 Les statuts visibles couvrent notamment : **À préparer**, **En attente de ramassage**, **Prêt**, **Ramassé**, **En cours de route**, **Livré**, **Échoué** et **Retourné**. Choisissez uniquement le statut qui correspond à la réalité opérationnelle.
+
+![Suivi des livraisons](screenshots/17-livraisons-actuelles.png)
+
+*Figure 7 — Accès au suivi des colis et aux opérations de livraison.*
 
 ## 12. Travailler avec les clients professionnels
 
@@ -330,6 +369,7 @@ L’espace **Analytique** permet de comparer l’activité sur une période : jo
 | Paiements | Quels modes de règlement et quels soldes restent à recevoir ? |
 | Retours | Quels remboursements et avoirs ont été enregistrés ? |
 | Produits | Quelles références contribuent le plus aux ventes et à la marge ? |
+| Troc | Quels échanges ont été enregistrés, quelle valeur d’articles a été reçue et quel solde reste à régler ? |
 
 ### Interpréter avec méthode
 
@@ -341,9 +381,13 @@ L’espace **Analytique** permet de comparer l’activité sur une période : jo
 
 Une marge estimée n’est fiable que si les prix d’achat et les dépenses ont été correctement saisis. Un chiffre absent peut aussi signifier qu’aucune opération n’a été enregistrée sur la période.
 
+![Rapport Analytique du troc](screenshots/14-analytique-actuelle.png)
+
+*Figure 3 — Le rapport Troc présente les échanges et les valeurs associées sur la période choisie.*
+
 ## 14. Utiliser Copilot IA avec discernement
 
-Copilot IA assiste la préparation de contenus à partir des informations que vous lui fournissez. Selon les actions disponibles, il peut aider à rédiger du contenu, une publication pour les réseaux sociaux, une réponse de FAQ ou un message de relance de panier abandonné.
+Copilot IA assiste la préparation de contenus à partir des informations que vous lui fournissez. Dans la version actuelle, les propositions reposent sur des règles, des modèles et les données de l’application; aucune connexion à un fournisseur d’intelligence artificielle externe n’est configurée dans ce parcours. Selon les actions disponibles, il peut aider à rédiger du contenu, une publication pour les réseaux sociaux, une réponse de FAQ ou un message de relance de panier abandonné.
 
 ### Bonnes pratiques
 
@@ -375,6 +419,12 @@ Cette section est réservée au **Super Admin** et aux administrateurs auxquels 
 La vue d’ensemble regroupe les indicateurs de plateforme, les boutiques récentes, les accès rapides et le journal de sécurité. Dans **Marchands**, l’administration autorisée peut créer une boutique, consulter son dossier, modifier ses informations, changer son statut et gérer son forfait selon les droits disponibles.
 
 La création d’un marchand peut créer une demande d’essai Pro en attente. L’essai ne commence qu’après approbation : contrôlez la demande dans **Abonnements**.
+
+### Désabonner ou retirer l’accès d’un marchand
+
+Lorsqu’un marchand demande à arrêter son abonnement, le **Super Admin** peut ouvrir son dossier puis suspendre la boutique. La suspension bloque l’accès et est consignée dans le journal d’audit; elle ne supprime pas les données. Une réactivation exige un forfait actif et une échéance valide.
+
+La suppression définitive du compte marchand est une opération distincte, destructive et réservée à l’administration autorisée. Ne l’utilisez pas comme simple annulation d’abonnement : confirmez la demande et les conséquences sur les données avant de la traiter.
 
 ### Traiter les abonnements
 
@@ -413,9 +463,9 @@ Le Super Admin conserve la responsabilité des approbations d’abonnement. Avan
 
 ### La routine de fermeture
 
-- Compter les montants par moyen de paiement.
-- Enregistrer la clôture du jour et expliquer les écarts.
+- Comparer les ventes et paiements enregistrés avec les fonds effectivement reçus selon la procédure de la boutique.
 - Vérifier les règlements de crédit et les remises de livreurs.
+- Noter les écarts dans la procédure interne de la boutique; HubMarchand ne possède pas de clôture de caisse quotidienne.
 - Consulter les alertes de stock à traiter.
 
 ### Résoudre les situations fréquentes
@@ -425,7 +475,7 @@ Le Super Admin conserve la responsabilité des approbations d’abonnement. Avan
 | Un module est inaccessible | Vérifiez le forfait, le module inclus, son activation et le rôle du compte. |
 | La création d’un produit est bloquée | Vérifiez le quota de produits actifs ; désactivez les fiches inutilisées ou demandez une évolution. |
 | Un article n’apparaît pas en ligne | Vérifiez qu’il est actif, publié, correctement enregistré et disponible en stock. |
-| Une vente ne peut pas être ouverte | Vérifiez si une clôture quotidienne est attendue. |
+| Une vente ne peut pas être ouverte | Vérifiez les champs signalés, le stock disponible, le type d’article (vente simple ou troc) et les autorisations du compte. |
 | Une demande d’abonnement est encore en attente | Contactez le super administrateur depuis la messagerie et communiquez la référence de demande, sans partager votre mot de passe. |
 | Le rappel d’échéance est absent | Vérifiez l’échéance et consultez la conversation HubMarchand ; les rappels sont dans le chat, pas par e-mail. |
 | Une valeur semble incorrecte dans un rapport | Vérifiez la période, le prix d’achat, les retours, les dépenses et les règlements saisis. |
@@ -438,6 +488,18 @@ Le Super Admin conserve la responsabilité des approbations d’abonnement. Avan
 - Préférez la désactivation à la suppression lorsqu’une fiche doit rester dans l’historique.
 - Contrôlez les exports avant de les transmettre.
 - Contactez le support avec le nom de la boutique, le module, l’heure approximative et le message d’erreur ; ne transmettez pas de secret ni de donnée client inutile.
+
+## 18. Architecture technique
+
+HubMarchand est une application web monolithique Laravel : l’interface et les règles métier sont servies par la même application. Les routes et middleware contrôlent l’accès aux modules et à la boutique active; les contrôleurs orchestrent les actions, les services appliquent certaines règles métier, et les modèles Eloquent accèdent à la base de données.
+
+![Schéma des couches et flux de données de HubMarchand](architecture-hubmarchand.svg)
+
+*Figure 4 — Architecture logique : navigateur, application Laravel, règles métier, données et fichiers.*
+
+Les environnements sont configurables. L’exemple de configuration utilise SQLite, des sessions, cache et files d’attente en base de données, ainsi qu’un stockage local pour les fichiers publics. En production, la base, le stockage, l’envoi de courriels et les files d’attente dépendent des variables d’environnement et des services configurés par l’exploitant. Les modes de paiement mobiles et les cartes sont prévus dans la configuration, mais ne doivent pas être considérés comme actifs sans activation et paramétrage effectifs.
+
+Pour les couches, la sécurité multi-boutique, les composants principaux, les données persistées et les flux de troc, consultez le [dossier d’architecture détaillé](architecture-plateforme-hubmarchand.md).
 
 ---
 

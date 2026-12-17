@@ -180,7 +180,7 @@
                     </span>
                 </td>
                 <td>
-                    <div class="document-label">Bordereau de vente</div>
+                    <div class="document-label">{{ $order->transaction_type === 'trade' ? 'Bordereau de troc' : 'Bordereau de vente' }}</div>
                     <div class="reference">{{ $order->reference }}</div>
                     <div class="date">Émis le {{ $order->ordered_at->format('d/m/Y à H:i') }}</div>
                 </td>
@@ -192,7 +192,7 @@
         <tr>
             <td>
                 <div class="label">Facturé à</div>
-                <div class="detail-value">{{ $order->customer_name ?: 'Client comptoir' }}</div>
+                <div class="detail-value">{{ $order->customer_name ?: 'Client de passage' }}</div>
             </td>
             <td>
                 <div class="label">Origine de la commande</div>
@@ -244,9 +244,19 @@
             </tr>
         @endif
         <tr class="total-row">
-            <td>Total à payer</td>
+            <td>Total de la vente</td>
             <td class="numeric">{{ number_format($order->total_amount, 0, ',', ' ') }} F CFA</td>
         </tr>
+        @if ($order->transaction_type === 'trade')
+            <tr>
+                <td>Article reçu : {{ $order->trade_in_name }} · valeur estimée</td>
+                <td class="numeric">− {{ number_format($order->trade_in_value, 0, ',', ' ') }} F CFA</td>
+            </tr>
+            <tr class="total-row">
+                <td>Reste à payer après troc</td>
+                <td class="numeric">{{ number_format(max(0, $order->total_amount - $order->trade_in_value), 0, ',', ' ') }} F CFA</td>
+            </tr>
+        @endif
     </table>
 
     <table class="status-table">

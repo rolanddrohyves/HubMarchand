@@ -53,6 +53,15 @@ class AppServiceProvider extends ServiceProvider
             ]);
         });
 
+        View::composer('super-admin.partials.nav', function (ViewInstance $view): void {
+            $currentUser = auth()->user();
+
+            $view->with(
+                'unreadNotificationsCount',
+                $currentUser instanceof User ? $currentUser->unreadNotifications()->count() : 0,
+            );
+        });
+
         View::composer('messages.widget', function (ViewInstance $view): void {
             $currentUser = auth()->user();
 

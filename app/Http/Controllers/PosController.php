@@ -40,9 +40,17 @@ class PosController extends Controller
         ProductStockService $productStockService,
     ): RedirectResponse {
         $store = $this->boutique($request);
-        $request->merge(['payment_method' => $request->input('payment_method', 'cash')]);
+        $request->merge([
+            'payment_method' => $request->input('payment_method', 'cash'),
+            'transaction_type' => $request->input('transaction_type', 'sale'),
+        ]);
         $validated = $request->validate([
             'source' => ['required', Rule::in(['pos', 'ecommerce', 'social'])],
+            'transaction_type' => ['required', Rule::in(['sale', 'trade'])],
+            'trade_in_name' => ['required_if:transaction_type,trade', 'nullable', 'string', 'max:255'],
+            'trade_in_barcode' => ['nullable', 'string', 'max:100'],
+            'trade_in_value' => ['required_if:transaction_type,trade', 'nullable', 'integer', 'min:1'],
+            'trade_in_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'customer_id' => ['nullable', 'integer', 'required_if:payment_method,credit,store_credit', Rule::exists('customers', 'id')->where('store_id', $store->id)],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'payment_status' => ['required', Rule::in(['pending', 'paid'])],
@@ -62,7 +70,9 @@ class PosController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $store, $validated, $productStockService): void {
-            $store = Store::query()->lockForUpdate()->findOrFail($store->id);
+            $store = Store::query()->with('subscriptionPlan')->lockForUpdate()->findOrFail($store->id);
+            $isTradeOrder = $validated['transaction_type'] === 'trade';
+            $tradeInValue = $isTradeOrder ? (int) $validated['trade_in_value'] : 0;
             $subtotal = 0;
             $cost = 0;
             $lines = [];
@@ -78,9 +88,18 @@ class PosController extends Controller
                     (int) $line['product_id'],
                     (int) $line['quantity'],
                     (int) $request->user()->id,
-                    'Vente '.($validated['source'] === 'pos' ? 'en caisse' : 'en ligne'),
+                    $isTradeOrder
+                        ? 'Troc en caisse'
+                        : 'Vente '.($validated['source'] === 'pos' ? 'en caisse' : 'en ligne'),
                 );
                 $product = $stock['product'];
+                if ($product->is_trade_item !== $isTradeOrder) {
+                    throw ValidationException::withMessages([
+                        'items' => $isTradeOrder
+                            ? 'Une commande de troc ne peut contenir que des articles inscrits au troc.'
+                            : 'Une vente simple ne peut pas contenir un article réservé au troc.',
+                    ]);
+                }
                 $originalUnitPrice = isset($line['unit_price'])
                     ? (int) $line['unit_price']
                     : (int) $product->unit_price;
@@ -116,6 +135,12 @@ class PosController extends Controller
             $discountValue = $discountType === 'none' ? 0 : (float) ($validated['discount_value'] ?? 0);
             $discountAmount = $this->calculateDiscountAmount($subtotal, $discountType, $discountValue, 'discount_value');
             $total = $subtotal - $discountAmount;
+            if ($tradeInValue > $total) {
+                throw ValidationException::withMessages([
+                    'trade_in_value' => 'La valeur de l’article reçu ne peut pas dépasser le total de la commande.',
+                ]);
+            }
+            $amountDue = $total - $tradeInValue;
             $discountAllocations = $this->allocateOrderDiscount($lines, $discountAmount, $subtotal);
 
             foreach ($lines as $index => &$line) {
@@ -136,7 +161,7 @@ class PosController extends Controller
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
-                if ($credits->sum('remaining_amount') < $total) {
+                if ($credits->sum('remaining_amount') < $amountDue) {
                     throw ValidationException::withMessages([
                         'payment_method' => 'Le solde des avoirs client ne couvre pas le total de cette commande.',
                     ]);
@@ -144,13 +169,26 @@ class PosController extends Controller
             }
 
             $isStoreCreditPayment = $validated['payment_method'] === 'store_credit';
-            $isPaid = $isStoreCreditPayment || (
+            $isPaid = $amountDue === 0 || $isStoreCreditPayment || (
                 $validated['payment_method'] !== 'credit'
                 && $validated['payment_status'] === 'paid'
             );
+            if (
+                $isTradeOrder
+                && $store->subscriptionPlan?->product_limit !== null
+                && $store->activeProductCount() >= $store->subscriptionPlan->product_limit
+            ) {
+                throw ValidationException::withMessages([
+                    'trade_in_name' => 'La limite de produits actifs de votre forfait est atteinte. Libérez une place avant de réceptionner cet article.',
+                ]);
+            }
             $order = $store->salesOrders()->create([
                 'reference' => 'CMD-'.now()->format('YmdHis').'-'.random_int(100, 999),
                 'source' => $validated['source'],
+                'transaction_type' => $validated['transaction_type'],
+                'trade_in_name' => $isTradeOrder ? $validated['trade_in_name'] : null,
+                'trade_in_barcode' => $isTradeOrder ? ($validated['trade_in_barcode'] ?? null) : null,
+                'trade_in_value' => $tradeInValue,
                 'customer_name' => $validated['customer_name'] ?? $customer?->name,
                 'status' => $isPaid ? 'paid' : 'pending',
                 'customer_id' => $validated['customer_id'] ?? null,
@@ -165,7 +203,7 @@ class PosController extends Controller
                 'discount_amount' => $discountAmount,
                 'total_amount' => $total,
                 'cost_amount' => $cost,
-                'paid_amount' => $isPaid ? $total : 0,
+                'paid_amount' => $tradeInValue + ($isPaid ? $amountDue : 0),
                 'paid_at' => $isPaid ? now() : null,
                 'due_at' => $validated['due_at'] ?? null,
                 'ordered_at' => now(),
@@ -191,8 +229,41 @@ class PosController extends Controller
                 }
             }
 
+            if ($isTradeOrder) {
+                do {
+                    $tradeInSku = 'TROC-'.Str::upper(Str::random(12));
+                } while ($store->products()->where('sku', $tradeInSku)->exists());
+
+                $imagePath = $request->hasFile('trade_in_image')
+                    ? $request->file('trade_in_image')->store('products', 'public')
+                    : null;
+                $tradeInProduct = $store->products()->create([
+                    'name' => $validated['trade_in_name'],
+                    'sku' => $tradeInSku,
+                    'barcode' => $validated['trade_in_barcode'] ?? null,
+                    'image_path' => $imagePath,
+                    'category' => 'Article de troc',
+                    'product_type' => 'standard',
+                    'unit' => 'unité',
+                    'stock_quantity' => 1,
+                    'minimum_stock' => 0,
+                    'purchase_price' => $tradeInValue,
+                    'unit_price' => $tradeInValue,
+                    'is_trade_item' => true,
+                    'is_active' => true,
+                ]);
+                $tradeInProduct->movements()->create([
+                    'user_id' => $request->user()->id,
+                    'type' => 'entry',
+                    'quantity' => 1,
+                    'stock_after' => 1,
+                    'reason' => 'Article reçu en troc pour '.$order->reference,
+                ]);
+                $order->update(['trade_in_product_id' => $tradeInProduct->id]);
+            }
+
             if ($isStoreCreditPayment) {
-                $remainingAmount = $total;
+                $remainingAmount = $amountDue;
                 foreach ($credits as $credit) {
                     if ($remainingAmount === 0) {
                         break;
@@ -209,7 +280,12 @@ class PosController extends Controller
             }
         });
 
-        return redirect()->route('pos.index')->with('status', 'Commande enregistrée et stock mis à jour.');
+        return redirect()->route('pos.index')->with(
+            'status',
+            $validated['transaction_type'] === 'trade'
+                ? 'Troc enregistré, solde à payer calculé et article reçu ajouté au stock.'
+                : 'Commande enregistrée et stock mis à jour.',
+        );
     }
 
     public function show(Request $request, SalesOrder $salesOrder): View
@@ -245,6 +321,8 @@ class PosController extends Controller
                 default => 'En attente de paiement',
             },
             'paid_amount' => min($salesOrder->paid_amount, $netTotal),
+            'trade_in_value' => min($salesOrder->trade_in_value, $netTotal),
+            'cash_paid_amount' => max(0, min($salesOrder->paid_amount, $netTotal) - min($salesOrder->trade_in_value, $netTotal)),
             'balance_due' => $balanceDue,
             'progress' => $paymentProgress,
         ];

@@ -9,7 +9,7 @@
             ['Coût des marchandises vendues', $profitSummary['cost'], 'text-slate-950'],
             ['Marge brute', $profitSummary['gross'], $profitSummary['gross'] >= 0 ? 'text-emerald-700' : 'text-red-700'],
             ['Dépenses enregistrées', $profitSummary['expenses'], 'text-red-700'],
-            ['Bénéfice net estimé', $profitSummary['net'], $profitSummary['net'] >= 0 ? 'text-emerald-700' : 'text-red-700'],
+            ['Résultat estimé (bénéfice ou perte)', $profitSummary['net'], $profitSummary['net'] >= 0 ? 'text-emerald-700' : 'text-red-700'],
             ['Taux de marge brute', number_format($profitSummary['margin_rate'], 1, ',', ' ').' %', 'text-slate-950'],
         ] as [$label, $value, $color])
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -20,7 +20,7 @@
     </section>
 
     <div class="mt-5 rounded-2xl border border-cyan-200 bg-cyan-50 p-5">
-        <p class="text-sm font-semibold text-cyan-950">Seuil de rentabilité indicatif</p>
+        <p class="text-sm font-semibold text-cyan-950">Ventes nécessaires pour couvrir les dépenses (estimation)</p>
         <p class="mt-1 text-2xl font-bold text-cyan-900">{{ $profitSummary['break_even'] === null ? 'Non calculable sur cette période' : number_format($profitSummary['break_even'], 0, ',', ' ').' '.$currencyLabel }}</p>
         <p class="mt-1 text-sm text-cyan-800">Estimation basée sur la marge brute et les dépenses enregistrées ici; les frais non déclarés ne sont pas inclus.</p>
     </div>
@@ -30,7 +30,7 @@
         <p class="mt-1 text-sm text-slate-500">La marge produit est calculée après déduction des articles retournés.</p>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[44rem] text-left text-sm">
-                <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">Produit</th><th class="px-3 py-3">SKU</th><th class="px-3 py-3 text-right">Unités nettes</th><th class="px-3 py-3 text-right">CA net</th><th class="px-3 py-3 text-right">Marge brute</th><th class="px-3 py-3 text-right">Taux</th></tr></thead>
+                <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">Produit</th><th class="px-3 py-3">Référence produit</th><th class="px-3 py-3 text-right">Articles vendus</th><th class="px-3 py-3 text-right">Montant net des ventes</th><th class="px-3 py-3 text-right">Marge brute</th><th class="px-3 py-3 text-right">Marge (%)</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($productMargins as $product)
                         <tr>

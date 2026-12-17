@@ -8,6 +8,8 @@
     ];
 
     if ($isSuperAdmin) {
+        $navigationItems[] = ['route' => 'super-admin.product-deletion-requests', 'pattern' => 'super-admin.product-deletion-requests*', 'label' => 'Demandes de suppression', 'icon' => 'requests'];
+        $navigationItems[] = ['route' => 'notifications.index', 'pattern' => 'notifications.*', 'label' => 'Notifications', 'icon' => 'notifications'];
         $navigationItems[] = ['route' => 'super-admin.subscriptions', 'pattern' => 'super-admin.subscriptions*', 'label' => 'Abonnements', 'icon' => 'subscriptions'];
         $navigationItems[] = ['route' => 'super-admin.messages', 'pattern' => 'super-admin.messages*', 'label' => 'Messages', 'icon' => 'messages'];
         $navigationItems[] = ['route' => 'super-admin.settings', 'pattern' => 'super-admin.settings*', 'label' => 'Paramètres système', 'icon' => 'settings'];
@@ -64,10 +66,18 @@
                             @case('admins')
                                 <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M19 8v6m3-3h-6"/>
                                 @break
+                            @case('requests')
+                                <path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/>
+                                @break
+                            @case('notifications')
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
+                                @break
                         @endswitch
                     </svg>
                     <span>{{ $item['label'] }}</span>
-                    @if ($active)
+                    @if ($item['route'] === 'notifications.index' && $unreadNotificationsCount > 0)
+                        <span class="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadNotificationsCount }}</span>
+                    @elseif ($active)
                         <span class="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true"></span>
                     @endif
                 </a>
@@ -114,7 +124,9 @@
                             'text-slate-200 hover:bg-white/5 hover:text-white' => ! $active,
                         ]) @if ($active) aria-current="page" @endif>
                             <span>{{ $item['label'] }}</span>
-                            @if ($active)
+                            @if ($item['route'] === 'notifications.index' && $unreadNotificationsCount > 0)
+                                <span class="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadNotificationsCount }}</span>
+                            @elseif ($active)
                                 <span class="h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true"></span>
                             @endif
                         </a>

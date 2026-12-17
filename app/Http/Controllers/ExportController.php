@@ -88,8 +88,8 @@ class ExportController extends Controller
         abort_unless($roles->canAccessModule($request->user(), $store, $module), 403);
         abort_unless($store->hasModuleAccess($module), 403);
         $data = match ($resource) {
-            'products' => $store->products()->with('components')->latest()->get()->map(fn (Product $product): array => [$product->name, $product->sku, $product->category, $product->availableStock(), $product->unit_price])->prepend(['Produit', 'SKU', 'Catégorie', 'Stock', 'Prix'])->all(),
-            'customers' => $store->customers()->latest()->get()->map(fn (Customer $customer): array => [$customer->name, $customer->email, $customer->phone, $customer->segment])->prepend(['Client', 'Email', 'Téléphone', 'Segment'])->all(),
+            'products' => $store->products()->with('components')->latest()->get()->map(fn (Product $product): array => [$product->name, $product->sku, $product->category, $product->availableStock(), $product->unit_price])->prepend(['Produit', 'Référence produit', 'Catégorie', 'Stock', 'Prix'])->all(),
+            'customers' => $store->customers()->latest()->get()->map(fn (Customer $customer): array => [$customer->name, $customer->email, $customer->phone, $customer->segment])->prepend(['Client', 'E-mail', 'Téléphone', 'Type de client'])->all(),
             'orders' => $store->salesOrders()
                 ->withSum('returns as cash_refunds', 'cash_refund_amount')
                 ->withSum('returns as customer_credits', 'credit_issued_amount')
@@ -124,7 +124,7 @@ class ExportController extends Controller
             'products' => 'Catalogue produits',
             'customers' => 'Clients',
             'orders' => 'Commandes et ventes',
-            'billing' => 'Documents B2B',
+            'billing' => 'Devis et factures',
             'delivery' => 'Livraisons',
             'merchants' => 'Marchands',
             'plans' => 'Forfaits',

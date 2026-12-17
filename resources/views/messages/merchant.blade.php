@@ -12,7 +12,7 @@
         <header>
             <p class="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-700">{{ $store->name }}</p>
             <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-950">Messagerie</h1>
-            <p class="mt-2 text-sm text-slate-600">Échangez avec le super administrateur grâce à la bulle en bas à droite. Les rappels d’échéance apparaissent dans cette conversation.</p>
+            <p class="mt-2 text-sm text-slate-600">Écrivez à l’équipe HubMarchand grâce à la bulle en bas à droite. Les rappels de renouvellement apparaissent dans cette conversation.</p>
             <a href="{{ route('subscription.index') }}" class="mt-3 inline-flex text-sm font-semibold text-cyan-800 hover:text-cyan-950">Retour aux forfaits et à l’abonnement</a>
         </header>
     </main>

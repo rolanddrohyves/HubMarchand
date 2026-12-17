@@ -43,7 +43,7 @@ class StoreRoleAccess
             'cashier' => 'Caissier / caissière',
             'seller' => 'Vendeur',
             'stock_manager' => 'Gestionnaire de stock',
-            'supervisor', 'manager', 'admin' => 'Superviseur',
+            'supervisor', 'manager', 'admin' => 'Responsable',
             default => 'Employé',
         };
     }

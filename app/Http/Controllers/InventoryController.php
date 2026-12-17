@@ -6,11 +6,15 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Models\Store;
+use App\Models\User;
+use App\Notifications\ProductDeletionRequestedNotification;
 use App\Services\StoreRecordDeletion;
 use App\Services\StoreRoleAccess;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +42,7 @@ class InventoryController extends Controller
                         $query->where(function ($query) use ($search): void {
                             $query->where('name', 'like', "%{$search}%")
                                 ->orWhere('sku', 'like', "%{$search}%")
+                                ->orWhere('barcode', 'like', "%{$search}%")
                                 ->orWhere('category', 'like', "%{$search}%");
                         });
                     })
@@ -64,6 +69,9 @@ class InventoryController extends Controller
                     ->where('product_type', '!=', 'bundle')
                     ->orderBy('name')
                     ->get(['id', 'name', 'sku']),
+                'productSuppliers' => $store->suppliers()
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'contact_name']),
             ],
             'movements' => [
                 'movements' => StockMovement::query()
@@ -90,13 +98,71 @@ class InventoryController extends Controller
                     ->withQueryString(),
             ],
         };
+        $productIds = $section === 'products'
+            ? $sectionData['products']->getCollection()->modelKeys()
+            : [];
+        $productIdsWithOperations = $productIds === []
+            ? []
+            : $store->products()
+                ->withRecordedOperations()
+                ->whereKey($productIds)
+                ->pluck('products.id')
+                ->map(fn ($productId): int => (int) $productId)
+                ->all();
 
         return view('inventory.index', [
             'store' => $store,
             'section' => $section,
             'canDeleteImmediately' => $roles->isOwner($request->user(), $store),
             'isStoreOwner' => $roles->isOwner($request->user(), $store),
+            'productIdsWithOperations' => $productIdsWithOperations,
             ...$sectionData,
+        ]);
+    }
+
+    public function searchProducts(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'min:1', 'max:255'],
+        ]);
+        $search = trim($validated['q']);
+
+        $products = $request->user()->currentStore()->products()
+            ->with('components')
+            ->where(function ($query) use ($search): void {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%");
+            })
+            ->orderBy('name')
+            ->limit(12)
+            ->get([
+                'id',
+                'name',
+                'sku',
+                'barcode',
+                'category',
+                'image_path',
+                'stock_quantity',
+                'unit',
+                'unit_price',
+                'product_type',
+                'is_trade_item',
+            ]);
+
+        return response()->json([
+            'products' => $products->map(fn (Product $product): array => [
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'category' => $product->category,
+                'stock' => $product->availableStock(),
+                'unit' => $product->unit,
+                'unit_price' => $product->unit_price,
+                'is_trade_item' => $product->is_trade_item,
+                'image_url' => $product->image_path ? asset('storage/'.$product->image_path) : null,
+                'url' => route('inventory.products.show', $product),
+            ]),
         ]);
     }
 
@@ -106,6 +172,7 @@ class InventoryController extends Controller
         $request->merge([
             'product_type' => $request->input('product_type', 'standard'),
             'unit' => $request->input('unit', 'unité'),
+            'is_trade_item' => $request->boolean('is_trade_item'),
         ]);
         if ($request->boolean('custom_attributes_present') && ! is_array($request->input('custom_attributes'))) {
             $request->merge(['custom_attributes' => []]);
@@ -114,6 +181,13 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['required', 'string', 'max:100', Rule::unique('products')->where('store_id', $store->id)],
+            'provenance' => ['required', 'string', 'max:255'],
+            'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->where('store_id', $store->id)],
+            'supplier_name' => ['nullable', 'required_without:supplier_id', 'string', 'max:255'],
+            'supplier_contact_name' => ['nullable', 'string', 'max:255'],
+            'supplier_email' => ['nullable', 'email', 'max:255'],
+            'supplier_phone' => ['nullable', 'string', 'max:30'],
+            'supplier_address' => ['nullable', 'string', 'max:255'],
             'barcode' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
             'product_type' => ['required', Rule::in(['standard', 'fashion', 'electronics', 'bundle', 'other'])],
@@ -130,9 +204,11 @@ class InventoryController extends Controller
             'components.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'stock_quantity' => ['nullable', 'required_unless:bundle_mode,components', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
-            'purchase_price' => ['required', 'integer', 'min:0'],
-            'unit_price' => ['required', 'integer', 'min:0'],
+            'purchase_price' => [Rule::requiredIf(! $request->boolean('is_trade_item')), 'nullable', 'integer', 'min:0'],
+            'unit_price' => [Rule::requiredIf(! $request->boolean('is_trade_item')), 'nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'is_trade_item' => ['sometimes', 'boolean'],
+            'trade_value' => [Rule::requiredIf($request->boolean('is_trade_item')), 'nullable', 'integer', 'min:0'],
             'variants' => ['nullable', 'array'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
@@ -141,8 +217,21 @@ class InventoryController extends Controller
             'variants.*.price' => ['nullable', 'integer', 'min:0'],
         ], [
             'image.max' => 'La taille de l’image ne doit pas dépasser 2 Mo.',
+            'provenance.required' => 'Indiquez la provenance de l’article.',
+            'supplier_name.required_without' => 'Sélectionnez un fournisseur existant ou saisissez son nom.',
         ]);
+        if ($request->filled('supplier_id') && $request->filled('supplier_name')) {
+            throw ValidationException::withMessages([
+                'supplier_name' => 'Sélectionnez un fournisseur existant ou saisissez les informations d’un nouveau fournisseur, pas les deux.',
+            ]);
+        }
         $this->validateBundleConfiguration($validated, $store);
+
+        if ($request->boolean('is_trade_item')) {
+            $validated['purchase_price'] = (int) $validated['trade_value'];
+            $validated['unit_price'] = (int) $validated['trade_value'];
+            $validated['category'] = $validated['category'] ?? 'Article de troc';
+        }
 
         $productLimit = $store->subscriptionPlan?->product_limit;
         if ($productLimit !== null && $store->activeProductCount() >= $productLimit) {
@@ -159,11 +248,26 @@ class InventoryController extends Controller
         $stockQuantity = ($validated['product_type'] === 'bundle' && ($validated['bundle_mode'] ?? null) === 'components')
             ? 0
             : (int) $validated['stock_quantity'];
-        $productData = collect($validated)->except(['image', 'variants', 'components', 'bundle_mode', 'stock_quantity', 'custom_attributes_present'])->all();
+        $productData = collect($validated)->except([
+            'image',
+            'variants',
+            'components',
+            'bundle_mode',
+            'stock_quantity',
+            'custom_attributes_present',
+            'trade_value',
+            'supplier_id',
+            'supplier_name',
+            'supplier_contact_name',
+            'supplier_email',
+            'supplier_phone',
+            'supplier_address',
+        ])->all();
         $productData['stock_quantity'] = $stockQuantity;
 
-        DB::transaction(function () use ($productData, $store, $components, $variants, $request, $stockQuantity): void {
+        DB::transaction(function () use ($productData, $store, $components, $variants, $request, $stockQuantity, $validated): void {
             $product = $store->products()->create($productData);
+            $this->syncProductSupplier($store, $product, $validated);
             $this->syncBundleComponents($product, $components);
             $product->variants()->createMany($variants);
 
@@ -178,7 +282,10 @@ class InventoryController extends Controller
             }
         });
 
-        return redirect()->route('inventory.index')->with('status', 'Produit ajouté au stock.');
+        return redirect()->route('inventory.index')->with(
+            'status',
+            $productData['is_trade_item'] ? 'Article de troc ajouté au stock.' : 'Produit ajouté au stock.',
+        );
     }
 
     public function update(Request $request, Product $product): RedirectResponse
@@ -189,6 +296,9 @@ class InventoryController extends Controller
             'product_type' => $requestedProductType,
             'unit' => $request->input('unit', $product->unit),
             'stock_quantity' => $request->input('stock_quantity', $product->stock_quantity),
+            'is_trade_item' => $request->has('is_trade_item')
+                ? $request->boolean('is_trade_item')
+                : $product->is_trade_item,
             'bundle_mode' => $request->input(
                 'bundle_mode',
                 $requestedProductType === 'bundle' && $product->hasComponentStock() ? 'components' : 'standalone',
@@ -201,9 +311,11 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['required', 'string', 'max:100', Rule::unique('products')->where('store_id', $product->store_id)->ignore($product->id)],
+            'provenance' => ['nullable', 'string', 'max:255'],
             'barcode' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
             'product_type' => ['required', Rule::in(['standard', 'fashion', 'electronics', 'bundle', 'other'])],
+            'is_trade_item' => ['required', 'boolean'],
             'brand' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'unit' => ['required', 'string', 'max:50'],
@@ -290,7 +402,10 @@ class InventoryController extends Controller
             ? redirect()->route('inventory.products.show', $product)
             : redirect()->route('inventory.index');
 
-        return $redirect->with('status', 'Produit mis à jour.');
+        return $redirect->with(
+            'status',
+            $productData['is_trade_item'] ? 'Produit mis à jour et classé comme article de troc.' : 'Produit mis à jour.',
+        );
     }
 
     public function show(Request $request, StoreRoleAccess $roles, Product $product): View
@@ -304,8 +419,14 @@ class InventoryController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'sku']);
         $canDeleteImmediately = $roles->isOwner($request->user(), $store);
+        $productHasRecordedOperations = $product->hasRecordedOperations();
 
-        return view('inventory.show', compact('product', 'componentProducts', 'canDeleteImmediately'));
+        return view('inventory.show', compact(
+            'product',
+            'componentProducts',
+            'canDeleteImmediately',
+            'productHasRecordedOperations',
+        ));
     }
 
     public function destroy(
@@ -316,6 +437,11 @@ class InventoryController extends Controller
     ): RedirectResponse {
         $this->ensureProductBelongsToUser($request, $product);
         $store = $request->user()->currentStore();
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ], [
+            'reason.required' => 'Veuillez indiquer le motif de cette suppression.',
+        ]);
 
         if (! $roles->isOwner($request->user(), $store)) {
             $pendingRequest = $store->actionRequests()
@@ -323,6 +449,7 @@ class InventoryController extends Controller
                 ->where('subject_type', 'product')
                 ->where('subject_id', $product->id)
                 ->where('status', 'pending')
+                ->where('requested_by', '<>', $store->user_id)
                 ->exists();
 
             if ($pendingRequest) {
@@ -335,21 +462,71 @@ class InventoryController extends Controller
                 'subject_type' => 'product',
                 'subject_id' => $product->id,
                 'subject_label' => $product->name,
+                'reason' => $validated['reason'],
             ]);
 
             return back()->with('status', 'Demande de suppression envoyée au propriétaire de la boutique.');
         }
 
-        $deletion->deleteProduct($product);
+        $result = DB::transaction(function () use ($request, $store, $product, $deletion, $validated): string {
+            $lockedProduct = Product::query()->lockForUpdate()->findOrFail($product->getKey());
 
-        return redirect()->route('inventory.index')->with('status', 'Produit supprimé.');
+            if ($lockedProduct->hasRecordedOperations()) {
+                $pendingRequest = $store->actionRequests()
+                    ->where('action', 'delete')
+                    ->where('subject_type', 'product')
+                    ->where('subject_id', $lockedProduct->id)
+                    ->where('status', 'pending')
+                    ->where('requested_by', $store->user_id)
+                    ->exists();
+
+                if ($pendingRequest) {
+                    return 'already_requested';
+                }
+
+                $store->actionRequests()->create([
+                    'requested_by' => $request->user()->id,
+                    'action' => 'delete',
+                    'subject_type' => 'product',
+                    'subject_id' => $lockedProduct->id,
+                    'subject_label' => $lockedProduct->name,
+                    'reason' => $validated['reason'],
+                ]);
+
+                return 'requested';
+            }
+
+            return $deletion->deleteOrArchiveProduct(
+                $lockedProduct,
+                $validated['reason'],
+                $request->user(),
+                $request->ip(),
+            );
+        });
+
+        if ($result === 'already_requested') {
+            return back()->with('status', 'Une demande de suppression de cet article est déjà en attente du super administrateur.');
+        }
+
+        if ($result === 'requested') {
+            Notification::send(
+                User::query()->where('is_super_admin', true)->get(),
+                new ProductDeletionRequestedNotification($store, $product, $validated['reason']),
+            );
+
+            return back()->with('status', 'Votre demande de suppression a été envoyée au super administrateur. L’article reste dans votre catalogue jusqu’à sa décision.');
+        }
+
+        return redirect()
+            ->route('inventory.index')
+            ->with('status', 'Produit supprimé.');
     }
 
     public function movement(Request $request, Product $product): RedirectResponse
     {
         $this->ensureProductBelongsToUser($request, $product);
         if ($product->hasComponentStock()) {
-            return back()->withErrors(['product' => 'Le stock de ce kit est calculé à partir de ses composants. Modifiez le stock des composants.']);
+            return back()->withErrors(['product' => 'Le stock de ce pack est calculé à partir des produits qui le composent. Modifiez la quantité de ces produits.']);
         }
 
         $validated = $request->validate([
@@ -415,7 +592,7 @@ class InventoryController extends Controller
         $product = $store->products()->findOrFail($validated['product_id']);
         if ($product->hasComponentStock()) {
             throw ValidationException::withMessages([
-                'product_id' => 'Un kit composé ne peut pas être réapprovisionné directement. Commandez ses composants.',
+                'product_id' => 'Un pack composé ne peut pas être réapprovisionné directement. Commandez les produits qui le composent.',
             ]);
         }
 
@@ -458,7 +635,7 @@ class InventoryController extends Controller
                 $product = Product::query()->lockForUpdate()->findOrFail($item->product_id);
                 if ($product->hasComponentStock()) {
                     throw ValidationException::withMessages([
-                        'purchase_order' => "Le produit {$product->name} est maintenant un kit composé. Réceptionnez ses composants séparément.",
+                        'purchase_order' => "Le produit {$product->name} est maintenant un pack composé. Réceptionnez ses produits séparément.",
                     ]);
                 }
 
@@ -493,6 +670,37 @@ class InventoryController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
+    private function syncProductSupplier(Store $store, Product $product, array $validated): void
+    {
+        $supplierId = $validated['supplier_id'] ?? null;
+        $supplierName = trim((string) ($validated['supplier_name'] ?? ''));
+        $supplier = $supplierId
+            ? $store->suppliers()->findOrFail((int) $supplierId)
+            : $store->suppliers()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($supplierName)])
+                ->first();
+        $profile = collect([
+            'contact_name' => $validated['supplier_contact_name'] ?? null,
+            'email' => $validated['supplier_email'] ?? null,
+            'phone' => $validated['supplier_phone'] ?? null,
+            'address' => $validated['supplier_address'] ?? null,
+        ])->filter(fn ($value): bool => filled($value))->all();
+
+        if ($supplier === null) {
+            $supplier = $store->suppliers()->create([
+                'name' => $supplierName,
+                ...$profile,
+            ]);
+        } elseif ($profile !== []) {
+            $supplier->update($profile);
+        }
+
+        $product->suppliers()->syncWithoutDetaching([$supplier->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
     private function validateBundleConfiguration(array $validated, Store $store, ?Product $product = null): void
     {
         $components = $validated['components'] ?? [];
@@ -501,19 +709,19 @@ class InventoryController extends Controller
 
         if (($validated['product_type'] ?? null) !== 'bundle' && ($validated['bundle_mode'] ?? null) === 'components') {
             throw ValidationException::withMessages([
-                'bundle_mode' => 'Le mode par composants est réservé aux produits de type lot ou kit.',
+                'bundle_mode' => 'Le calcul du stock à partir des produits du pack est réservé aux packs et aux lots.',
             ]);
         }
 
         if (! $isComponentBundle && $components !== []) {
             throw ValidationException::withMessages([
-                'components' => 'Les composants ne sont autorisés que pour un kit géré par sa composition.',
+                'components' => 'Ajoutez les produits du pack uniquement lorsque son stock est calculé automatiquement.',
             ]);
         }
 
         if ($isComponentBundle && $components === []) {
             throw ValidationException::withMessages([
-                'components' => 'Ajoutez au moins un composant à ce kit.',
+                'components' => 'Ajoutez au moins un produit à ce pack.',
             ]);
         }
 
@@ -521,13 +729,13 @@ class InventoryController extends Controller
             $componentIds = collect($components)->pluck('product_id')->map(fn ($id): int => (int) $id);
             if ($product && $componentIds->contains($product->id)) {
                 throw ValidationException::withMessages([
-                    'components' => 'Un kit ne peut pas être l’un de ses propres composants.',
+                    'components' => 'Un pack ne peut pas contenir un autre pack.',
                 ]);
             }
 
             if ($store->products()->whereIn('id', $componentIds)->where('product_type', 'bundle')->exists()) {
                 throw ValidationException::withMessages([
-                    'components' => 'Les kits imbriqués ne sont pas autorisés. Choisissez des produits simples.',
+                    'components' => 'Les packs imbriqués ne sont pas autorisés. Choisissez des produits simples.',
                 ]);
             }
 

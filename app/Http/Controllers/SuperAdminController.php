@@ -249,9 +249,9 @@ class SuperAdminController extends Controller
         return back()->with('status', 'Forfait du marchand mis à jour.');
     }
 
-    public function showMerchant(Store $store): View
+    public function showMerchant(Request $request, Store $store): View
     {
-        $this->authorizeStore(request(), $store);
+        $this->authorizeStore($request, $store);
 
         return view('super-admin.merchant-show', [
             'store' => $store->load(['user', 'subscriptionPlan']),

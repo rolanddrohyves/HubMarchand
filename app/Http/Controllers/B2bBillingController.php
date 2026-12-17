@@ -150,7 +150,7 @@ class B2bBillingController extends Controller
             return $document;
         });
 
-        return back()->with('status', 'Document B2B créé.');
+        return back()->with('status', 'Document de vente créé.');
     }
 
     public function convert(Request $request, B2bDocument $document): RedirectResponse
@@ -271,7 +271,7 @@ class B2bBillingController extends Controller
             ]);
         });
 
-        return back()->with('status', 'Règlement B2B enregistré.');
+        return back()->with('status', 'Paiement enregistré.');
     }
 
     /**

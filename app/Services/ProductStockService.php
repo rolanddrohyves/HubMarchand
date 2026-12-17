@@ -119,7 +119,7 @@ class ProductStockService
 
             if (! $lockedComponent instanceof Product) {
                 throw ValidationException::withMessages([
-                    'items' => "La composition du kit {$product->name} contient un produit indisponible.",
+                    'items' => "Le pack {$product->name} contient un produit indisponible.",
                 ]);
             }
 
@@ -127,7 +127,7 @@ class ProductStockService
             $componentQuantity = $quantityPerBundle * $quantity;
 
             if ($lockedComponent->stock_quantity < $componentQuantity) {
-                abort(422, "Stock insuffisant pour le composant {$lockedComponent->name} du kit {$product->name}.");
+                abort(422, "Stock insuffisant pour le produit {$lockedComponent->name} qui compose le pack {$product->name}.");
             }
 
             $newStock = $lockedComponent->stock_quantity - $componentQuantity;
@@ -182,7 +182,7 @@ class ProductStockService
                 $component = $components->get((int) $snapshot['product_id']);
                 if (! $component instanceof Product) {
                     throw ValidationException::withMessages([
-                        'items' => 'Un composant d’un kit vendu n’est plus disponible dans cette boutique.',
+                        'items' => 'Un produit qui compose ce pack vendu n’est plus disponible dans cette boutique.',
                     ]);
                 }
 

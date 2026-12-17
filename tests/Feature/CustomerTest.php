@@ -24,7 +24,7 @@ test('customer file shows purchase history and outstanding credit', function () 
 
     $response->assertOk()
         ->assertSee('Entreprise Alpha')
-        ->assertSee('Dû : 75 000');
+        ->assertSee('À payer : 75 000');
 });
 
 test('credit sale requires a customer and payment cannot exceed outstanding balance', function () {
@@ -86,7 +86,7 @@ test('returned credit sales reduce customer debt and the final balance payment c
 
     $this->actingAs($user)->get('/clients')
         ->assertOk()
-        ->assertSee('Dû : 5 000');
+        ->assertSee('À payer : 5 000');
 
     $this->actingAs($user)->post("/clients/{$customer->id}/paiements", [
         'sales_order_id' => $order->id,

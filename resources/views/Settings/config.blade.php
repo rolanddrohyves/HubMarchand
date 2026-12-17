@@ -12,7 +12,7 @@
         <div class="mb-8 flex items-center justify-between gap-4">
             <div>
                 <a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700 hover:text-cyan-600">
-                    Retour aux modules
+                    Retour à l’accueil
                 </a>
                 <h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-900">Paramètres de la boutique</h1>
                 <p class="mt-2 text-slate-600">Configurez les informations principales de votre boutique.</p>
@@ -62,7 +62,7 @@
             <p id="live-preview-description" class="mt-4 text-sm text-slate-600">{{ old('description', $store->description) ?: 'La description de votre boutique apparaîtra ici.' }}</p>
             <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-sm">
                 <p><span class="font-medium text-slate-500">Paiements :</span> <span id="live-preview-payments" class="text-slate-800"></span></p>
-                <p><span class="font-medium text-slate-500">Modules :</span> <span id="live-preview-modules" class="text-slate-800"></span></p>
+                <p><span class="font-medium text-slate-500">Fonctionnalités :</span> <span id="live-preview-modules" class="text-slate-800"></span></p>
             </div>
         </section>
 
@@ -123,8 +123,8 @@
             </section>
 
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-xl font-bold text-slate-900">Marketplace de modules</h2>
-                <p class="mt-1 text-sm text-slate-500">Activez uniquement les extensions utiles à votre équipe.</p>
+                <h2 class="text-xl font-bold text-slate-900">Fonctionnalités de la boutique</h2>
+                <p class="mt-1 text-sm text-slate-500">Activez uniquement les outils utiles à votre équipe.</p>
                 <div class="mt-5 grid gap-4 sm:grid-cols-2">
                     @foreach ($modules as $key => $module)
                         <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 transition hover:border-cyan-300">
@@ -159,7 +159,7 @@
 
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-xl font-bold text-slate-900">Identification fiscale</h2>
-                <p class="mt-1 text-sm text-slate-500">Configurez l'identifiant fiscal, le préfixe et le taux TVA utilisés sur les documents B2B.</p>
+                <p class="mt-1 text-sm text-slate-500">Renseignez les informations fiscales utilisées sur les devis et factures de vos clients professionnels.</p>
 
                 <div class="mt-6 grid gap-5 md:grid-cols-3">
                     <div>
@@ -174,7 +174,7 @@
                     </div>
 
                     <div>
-                        <label for="tax_rate" class="mb-2 block text-sm font-medium text-slate-700">Taux TVA par défaut</label>
+                        <label for="tax_rate" class="mb-2 block text-sm font-medium text-slate-700">Taux de taxe (TVA) par défaut</label>
                         <input id="tax_rate" name="tax_rate" type="number" min="0" max="100" value="{{ old('tax_rate', $store->tax_rate ?? 18) }}" required class="block w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
                     </div>
                 </div>
@@ -204,7 +204,7 @@
                     </div>
 
                     <div>
-                        <label for="timezone" class="mb-2 block text-sm font-medium text-slate-700">Fuseau horaire</label>
+                        <label for="timezone" class="mb-2 block text-sm font-medium text-slate-700">Heure locale</label>
                         <select id="timezone" name="timezone" class="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">
                             @foreach ($timezones as $timezone)
                                 <option value="{{ $timezone }}" @selected(old('timezone', $store->timezone) === $timezone)>{{ $timezone }}</option>
@@ -232,7 +232,7 @@
 
         <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 class="text-xl font-bold text-slate-900">Gestion de l’équipe</h2>
-            <p class="mt-1 text-sm text-slate-500">Seul le propriétaire gère les accès. Les rôles limitent les modules accessibles ; les suppressions demandent son approbation.</p>
+            <p class="mt-1 text-sm text-slate-500">Seul le propriétaire gère les accès. Chaque rôle donne accès à certains outils ; les suppressions demandent son approbation.</p>
             <div class="mt-5 space-y-3">
                 @forelse ($members as $member)
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
@@ -240,7 +240,7 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <form method="POST" action="{{ route('settings.team.role.update', $member) }}" class="flex gap-2" data-modal-title="Modifier le rôle de {{ $member->name }}" data-modal-trigger="Modifier le rôle" data-modal-key="member-role-{{ $member->id }}" data-modal-reopen="{{ old('_modal_form') === 'member-role-'.$member->id ? 'true' : 'false' }}">
                                 @csrf @method('PUT')
-                                <select name="role" aria-label="Rôle de {{ $member->name }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="cashier" @selected($member->role === 'cashier')>Caissier / caissière</option><option value="seller" @selected($member->role === 'seller')>Vendeur</option><option value="stock_manager" @selected($member->role === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(in_array($member->role, ['supervisor', 'manager', 'admin'], true))>Superviseur</option></select>
+                                <select name="role" aria-label="Rôle de {{ $member->name }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="cashier" @selected($member->role === 'cashier')>Caissier / caissière</option><option value="seller" @selected($member->role === 'seller')>Vendeur</option><option value="stock_manager" @selected($member->role === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(in_array($member->role, ['supervisor', 'manager', 'admin'], true))>Responsable</option></select>
                                 <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Enregistrer</button>
                             </form>
                             <form id="remove-member-{{ $member->id }}" method="POST" action="{{ route('settings.team.destroy', $member) }}" data-modal-title="Retirer {{ $member->name }} de l’équipe" data-modal-trigger="Retirer" data-modal-key="remove-member-{{ $member->id }}" data-modal-reopen="{{ old('_modal_form') === 'remove-member-'.$member->id ? 'true' : 'false' }}">
@@ -262,12 +262,22 @@
                             <div>
                                 <p class="font-semibold text-slate-900">{{ $actionRequest->subject_label }}</p>
                                 <p class="text-sm text-slate-600">{{ $actionRequest->subject_type === 'product' ? 'Produit' : 'Dépense' }} · demandée par {{ $actionRequest->requester->name }} · {{ $actionRequest->created_at->format('d/m/Y H:i') }}</p>
+                                <p class="mt-1 text-sm text-slate-700"><span class="font-semibold">Motif :</span> {{ $actionRequest->reason ?: 'Non renseigné' }}</p>
                             </div>
                             <div class="flex gap-2">
                                 <form method="POST" action="{{ route('settings.action-requests.approve', $actionRequest) }}" data-modal-title="Confirmer la suppression de {{ $actionRequest->subject_label }}" data-modal-trigger="Approuver" data-modal-key="approve-action-{{ $actionRequest->id }}" data-modal-reopen="{{ old('_modal_form') === 'approve-action-'.$actionRequest->id ? 'true' : 'false' }}">
                                     @csrf
-                                    <p class="text-sm text-slate-600">Cette action supprimera définitivement cet élément.</p>
-                                    <button class="mt-4 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700">Confirmer la suppression</button>
+                                    @if ($actionRequest->subject_type === 'product')
+                                        <p class="text-sm text-slate-600">Un produit avec des opérations sera archivé; sinon, il sera supprimé.</p>
+                                        @if (blank($actionRequest->reason))
+                                            <label class="mt-3 grid gap-1 text-sm font-medium text-slate-700">Motif obligatoire
+                                                <textarea name="reason" required maxlength="500" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('reason') }}</textarea>
+                                            </label>
+                                        @endif
+                                    @else
+                                        <p class="text-sm text-slate-600">Cette action supprimera définitivement cet élément.</p>
+                                    @endif
+                                    <button class="mt-4 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700">Confirmer</button>
                                 </form>
                                 <form method="POST" action="{{ route('settings.action-requests.reject', $actionRequest) }}" data-modal-title="Refuser la demande de suppression" data-modal-trigger="Refuser" data-modal-key="reject-action-{{ $actionRequest->id }}" data-modal-reopen="{{ old('_modal_form') === 'reject-action-'.$actionRequest->id ? 'true' : 'false' }}">
                                     @csrf
@@ -282,13 +292,46 @@
                 </div>
             </div>
             <div class="mt-6 border-t border-slate-200 pt-5">
+                <h3 class="font-semibold text-slate-900">Demandes envoyées au super administrateur</h3>
+                <p class="mt-1 text-sm text-slate-500">Les articles avec historique restent dans votre catalogue jusqu’à la décision du super administrateur.</p>
+                <div class="mt-3 space-y-3">
+                    @forelse ($platformProductDeletionRequests as $platformRequest)
+                        <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                            <p class="font-semibold text-slate-900">{{ $platformRequest->subject_label }}</p>
+                            <p class="mt-1 text-sm text-slate-600">
+                                @switch($platformRequest->status)
+                                    @case('pending')
+                                        En attente du super administrateur
+                                        @break
+                                    @case('approved')
+                                        Approuvée — article retiré du catalogue
+                                        @break
+                                    @case('rejected')
+                                        Refusée — article conservé
+                                        @break
+                                    @default
+                                        Statut inconnu
+                                @endswitch
+                                · envoyée le {{ $platformRequest->created_at->format('d/m/Y H:i') }}
+                            </p>
+                            <p class="mt-1 text-sm text-slate-700"><span class="font-semibold">Motif :</span> {{ $platformRequest->reason }}</p>
+                            @if ($platformRequest->reviewer)
+                                <p class="mt-1 text-sm text-slate-600">Traitée par {{ $platformRequest->reviewer->name }} le {{ $platformRequest->reviewed_at?->format('d/m/Y H:i') }}</p>
+                            @endif
+                        </article>
+                    @empty
+                        <p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Vous n’avez envoyé aucune demande de suppression d’article.</p>
+                    @endforelse
+                </div>
+            </div>
+            <div class="mt-6 border-t border-slate-200 pt-5">
                 <form id="team-member-form" method="POST" action="{{ route('settings.team.store') }}" class="grid gap-3 sm:grid-cols-2" data-modal-title="Ajouter un membre à l’équipe" data-modal-trigger="Ajouter un membre" data-modal-key="team-member-create" data-modal-reopen="{{ old('_modal_form') === 'team-member-create' ? 'true' : 'false' }}">
                     @csrf
                     <input type="hidden" name="_modal_form" value="team-member-create">
                     <input name="name" value="{{ old('name') }}" required placeholder="Nom de l’employé" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
                     <input name="email" value="{{ old('email') }}" type="email" required placeholder="Email professionnel" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
                     <input name="password" type="password" required minlength="8" placeholder="Mot de passe temporaire" class="rounded-xl border border-slate-300 px-4 py-3 text-sm">
-                    <select name="role" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="cashier" @selected(old('role', 'cashier') === 'cashier')>Caissier / caissière · caisse uniquement</option><option value="seller" @selected(old('role') === 'seller')>Vendeur · caisse, clients, facturation et livraisons</option><option value="stock_manager" @selected(old('role') === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(old('role') === 'supervisor')>Superviseur · tous les modules opérationnels</option></select>
+                    <select name="role" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"><option value="cashier" @selected(old('role', 'cashier') === 'cashier')>Caissier / caissière · caisse uniquement</option><option value="seller" @selected(old('role') === 'seller')>Vendeur · caisse, clients, facturation et livraisons</option><option value="stock_manager" @selected(old('role') === 'stock_manager')>Gestionnaire de stock</option><option value="supervisor" @selected(old('role') === 'supervisor')>Responsable · tous les outils de la boutique</option></select>
                     <button type="submit" class="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white sm:col-span-2">Ajouter à l’équipe</button>
                 </form>
             </div>
@@ -373,7 +416,7 @@
                 emailPreview.textContent = emailInput.value.trim() || 'Aucun e-mail renseigné';
                 descriptionPreview.textContent = description;
                 paymentPreview.textContent = selectedPayments.join(' · ') || 'Aucun mode sélectionné';
-                modulePreview.textContent = `${selectedModules} module${selectedModules === 1 ? '' : 's'} activé${selectedModules === 1 ? '' : 's'}`;
+                modulePreview.textContent = `${selectedModules} outil${selectedModules === 1 ? '' : 's'} activé${selectedModules === 1 ? '' : 's'}`;
 
                 logoPreviews.forEach((image) => {
                     if (image) {

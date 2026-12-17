@@ -22,7 +22,7 @@
         <header class="mb-7">
             <a href="{{ route('accueil') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700 transition hover:text-cyan-800">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6M9 12h12"/></svg>
-                Retour aux modules
+                Retour à l’accueil
             </a>
             <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
                 <div>

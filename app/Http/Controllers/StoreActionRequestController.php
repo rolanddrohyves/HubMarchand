@@ -17,22 +17,44 @@ class StoreActionRequestController extends Controller
     ): RedirectResponse {
         $store = $request->user()->currentStore();
         abort_unless($actionRequest->store_id === $store->id, 404);
+        $validated = [];
 
-        DB::transaction(function () use ($request, $store, $actionRequest, $deletion): void {
+        if (blank($actionRequest->reason) && $actionRequest->subject_type === 'product') {
+            $validated = $request->validate([
+                'reason' => ['required', 'string', 'max:500'],
+            ], [
+                'reason.required' => 'Veuillez indiquer le motif de cette suppression.',
+            ]);
+        }
+
+        $result = DB::transaction(function () use ($request, $store, $actionRequest, $deletion, $validated): string {
             $lockedRequest = $store->actionRequests()
                 ->lockForUpdate()
                 ->findOrFail($actionRequest->id);
             abort_unless($lockedRequest->status === 'pending', 409);
 
-            $deletion->deleteApprovedRequest($lockedRequest, $store);
+            if (blank($lockedRequest->reason) && isset($validated['reason'])) {
+                $lockedRequest->reason = $validated['reason'];
+            }
+
+            $result = $deletion->deleteApprovedRequest(
+                $lockedRequest,
+                $store,
+                $request->user(),
+                $request->ip(),
+            );
             $lockedRequest->update([
                 'status' => 'approved',
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
+
+            return $result;
         });
 
-        return back()->with('status', 'Demande approuvée et suppression effectuée.');
+        return back()->with('status', $result === 'archived'
+            ? 'Demande approuvée. Le produit a été archivé et son historique est conservé.'
+            : 'Demande approuvée et suppression effectuée.');
     }
 
     public function reject(Request $request, StoreActionRequest $actionRequest): RedirectResponse

@@ -315,7 +315,7 @@
                                                 @if ($product->sku)
                                                     <div><dt class="text-xs font-medium text-slate-500">Référence</dt><dd class="mt-1 font-semibold text-slate-800">{{ $product->sku }}</dd></div>
                                                 @endif
-                                                <div><dt class="text-xs font-medium text-slate-500">Type</dt><dd class="mt-1 font-semibold text-slate-800">{{ ['standard' => 'Produit courant', 'fashion' => 'Mode et habillement', 'electronics' => 'Électronique', 'bundle' => 'Lot ou kit', 'other' => 'Autre'][$product->product_type] ?? 'Produit' }}</dd></div>
+                                                <div><dt class="text-xs font-medium text-slate-500">Type</dt><dd class="mt-1 font-semibold text-slate-800">{{ ['standard' => 'Produit simple', 'fashion' => 'Mode et habillement', 'electronics' => 'Électronique', 'bundle' => 'Pack ou lot', 'other' => 'Autre'][$product->product_type] ?? 'Produit' }}</dd></div>
                                                 <div><dt class="text-xs font-medium text-slate-500">Unité</dt><dd class="mt-1 font-semibold text-slate-800">{{ $product->unit }}</dd></div>
                                                 @if ($product->web_collection)
                                                     <div><dt class="text-xs font-medium text-slate-500">Collection</dt><dd class="mt-1 font-semibold text-slate-800">{{ $product->web_collection }}</dd></div>

@@ -27,7 +27,7 @@
                         <tr>
                             <td class="px-3 py-3 font-semibold">{{ $return->reference }}</td>
                             <td class="px-3 py-3 text-slate-600">{{ $return->processed_at?->setTimezone($store->timezone ?: config('app.timezone'))->format('d/m/Y H:i') }}</td>
-                            <td class="px-3 py-3"><span>{{ $return->order?->reference }}</span><span class="block text-xs text-slate-500">{{ $return->order?->customer?->name ?? $return->order?->customer_name ?? 'Client comptoir' }}</span></td>
+                            <td class="px-3 py-3"><span>{{ $return->order?->reference }}</span><span class="block text-xs text-slate-500">{{ $return->order?->customer?->name ?? $return->order?->customer_name ?? 'Client de passage' }}</span></td>
                             <td class="px-3 py-3">
                                 @forelse ($return->items as $item)
                                     <span class="block">{{ $item->product_name }} × {{ $item->quantity }}</span>

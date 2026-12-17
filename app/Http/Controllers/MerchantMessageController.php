@@ -49,6 +49,6 @@ class MerchantMessageController extends Controller
             'message_type' => 'user',
         ]);
 
-        return back()->with('chat_open', true)->with('status', 'Message envoyé au super administrateur.');
+        return back()->with('chat_open', true)->with('status', 'Message envoyé à l’équipe HubMarchand.');
     }
 }

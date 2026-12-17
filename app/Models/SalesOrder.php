@@ -13,7 +13,7 @@ class SalesOrder extends Model
     /** @use HasFactory<SalesOrderFactory> */
     use HasFactory;
 
-    protected $fillable = ['store_id', 'customer_id', 'courier_id', 'reference', 'source', 'customer_name', 'status', 'payment_method', 'fulfillment_status', 'delivery_person', 'delivery_zone', 'delivery_address', 'delivery_note', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_amount', 'total_amount', 'delivery_fee', 'weight_kg', 'cost_amount', 'paid_amount', 'paid_at', 'returned_amount', 'cod_collected', 'due_at', 'ordered_at'];
+    protected $fillable = ['store_id', 'customer_id', 'courier_id', 'reference', 'source', 'transaction_type', 'trade_in_name', 'trade_in_barcode', 'trade_in_value', 'trade_in_product_id', 'customer_name', 'status', 'payment_method', 'fulfillment_status', 'delivery_person', 'delivery_zone', 'delivery_address', 'delivery_note', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_amount', 'total_amount', 'delivery_fee', 'weight_kg', 'cost_amount', 'paid_amount', 'paid_at', 'returned_amount', 'cod_collected', 'due_at', 'ordered_at'];
 
     protected function casts(): array
     {
@@ -39,6 +39,11 @@ class SalesOrder extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function tradeInProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'trade_in_product_id')->withTrashed();
     }
 
     public function courier(): BelongsTo

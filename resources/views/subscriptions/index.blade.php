@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forfaits et abonnement · {{ $store->name }}</title>
+    <title>Abonnement et forfaits · {{ $store->name }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
@@ -12,10 +12,10 @@
     <main class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <header>
             <p class="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-700">{{ $store->name }}</p>
-            <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-950">Forfaits et abonnement</h1>
-            <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Les demandes, paiements et renouvellements sont vérifiés par le super administrateur. Vos produits et vos données ne sont jamais supprimés à cause d’un changement de forfait.</p>
-            <p class="mt-2 text-sm text-slate-600">Vous recevrez un rappel dans la messagerie 7 jours et 1 jour avant l’échéance.</p>
-            <a href="{{ route('merchant-messages.index') }}" class="mt-3 inline-flex rounded-xl border border-cyan-200 bg-white px-4 py-2.5 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50">Contacter le super administrateur</a>
+            <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-950">Abonnement et forfaits</h1>
+            <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">L’équipe HubMarchand vérifie les demandes, les paiements et les renouvellements. Vos produits et vos données restent conservés si vous changez de forfait.</p>
+            <p class="mt-2 text-sm text-slate-600">Un rappel vous sera envoyé 7 jours et 1 jour avant la date de renouvellement.</p>
+            <a href="{{ route('merchant-messages.index') }}" class="mt-3 inline-flex rounded-xl border border-cyan-200 bg-white px-4 py-2.5 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50">Écrire à l’équipe HubMarchand</a>
         </header>
 
         @if (session('status'))
@@ -60,7 +60,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <h2 class="text-xl font-bold text-slate-950">Essayer Pro gratuitement pendant 14 jours</h2>
-                            <p class="mt-1 text-sm text-slate-700">L’essai commence seulement après approbation par le super administrateur. Aucune carte ni aucun renouvellement automatique.</p>
+                            <p class="mt-1 text-sm text-slate-700">L’essai commence après vérification par l’équipe HubMarchand. Aucune carte ni aucun renouvellement automatique.</p>
                         </div>
                         <form method="POST" action="{{ route('subscription.requests.store') }}">
                             @csrf
@@ -74,7 +74,7 @@
             <section>
                 <div class="mb-4">
                     <h2 class="text-2xl font-bold">Choisir ou renouveler un forfait</h2>
-                    <p class="mt-1 text-sm text-slate-600">Après le paiement, saisissez sa référence. Le forfait s’active uniquement après validation par le super administrateur.</p>
+                    <p class="mt-1 text-sm text-slate-600">Après le paiement, saisissez la référence de la transaction. Votre forfait sera activé après vérification par l’équipe HubMarchand.</p>
                 </div>
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     @foreach ($plans as $plan)
@@ -84,7 +84,7 @@
                                 <p class="mt-2 text-2xl font-bold text-cyan-800">{{ number_format($plan->monthly_price, 0, ',', ' ') }} <span class="text-sm font-normal text-slate-500">FCFA/mois</span></p>
                                 <p class="mt-1 text-sm font-semibold text-slate-700">{{ number_format($plan->annual_price, 0, ',', ' ') }} FCFA/an</p>
                                 <p class="mt-3 text-sm text-slate-600">{{ $plan->product_limit === null ? 'Produits illimités' : $plan->product_limit.' produits actifs maximum' }}</p>
-                                <p class="mt-1 text-sm text-slate-600">{{ $plan->ai_included ? 'Copilot IA inclus' : 'Copilot IA non inclus' }}</p>
+                                <p class="mt-1 text-sm text-slate-600">{{ $plan->ai_included ? 'Assistant du commerçant inclus' : 'Assistant du commerçant non inclus' }}</p>
                             </div>
                             <form method="POST" action="{{ route('subscription.requests.store') }}" class="mt-5 grid gap-3">
                                 @csrf

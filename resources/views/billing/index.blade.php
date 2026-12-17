@@ -12,7 +12,7 @@
     @php
         $typeLabels = [
             'quote' => 'Devis',
-            'proforma' => 'Proforma',
+            'proforma' => 'Facture pro forma',
             'invoice' => 'Facture',
             'credit_note' => 'Avoir',
         ];
@@ -36,9 +36,9 @@
         <header class="flex flex-wrap items-end justify-between gap-5">
             <div>
                 <a href="{{ route('accueil') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-cyan-700 hover:text-cyan-900">
-                    <span aria-hidden="true">←</span> Retour aux modules
+                    <span aria-hidden="true">←</span> Retour à l’accueil
                 </a>
-                <p class="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-cyan-700">Espace professionnel</p>
+                <p class="mt-4 text-sm font-semibold uppercase tracking-[0.16em] text-cyan-700">Ventes aux professionnels</p>
                 <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Facturation</h1>
                 <p class="mt-2 max-w-2xl text-sm text-slate-600">Créez vos devis et factures, suivez les règlements et repérez rapidement les échéances à traiter.</p>
             </div>
@@ -74,7 +74,7 @@
                 <p class="mt-1 text-xs text-slate-500">Brouillons et devis envoyés</p>
             </article>
             <article class="rounded-2xl border border-rose-100 bg-rose-50 p-5 shadow-sm">
-                <p class="text-sm font-medium text-rose-900">Échéances dépassées</p>
+                <p class="text-sm font-medium text-rose-900">Paiements en retard</p>
                 <p class="mt-3 text-2xl font-bold text-rose-950">{{ number_format($overdueStats->count, 0, ',', ' ') }}</p>
                 <p class="mt-1 text-xs text-rose-800">{{ number_format($overdueStats->outstanding, 0, ',', ' ') }} {{ $currencyLabel }} à relancer</p>
             </article>
@@ -86,9 +86,9 @@
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Création rapide</p>
                         <h2 class="mt-1 text-xl font-bold text-slate-950">Un nouveau document ?</h2>
-                        <p class="mt-1 text-sm text-slate-500">Préparez un devis, une facture proforma, une facture ou un avoir.</p>
+                        <p class="mt-1 text-sm text-slate-500">Préparez un devis, une facture pro forma, une facture ou un avoir.</p>
                     </div>
-                    <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ $customers->count() }} client(s) pro</span>
+                    <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ $customers->count() }} client(s) professionnel(s)</span>
                 </div>
 
                 <button type="button" id="open-document-modal" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-4 focus:ring-cyan-200 sm:w-auto">
@@ -100,7 +100,7 @@
                 <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Nouveau document</p>
-                        <h2 id="document-modal-title" class="mt-1 text-xl font-bold text-slate-950">Préparer une pièce commerciale</h2>
+                        <h2 id="document-modal-title" class="mt-1 text-xl font-bold text-slate-950">Préparer un document de vente</h2>
                         <p class="mt-1 text-sm text-slate-500">Les montants et la TVA sont calculés automatiquement.</p>
                     </div>
                     <button type="button" id="close-document-modal" class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-4 focus:ring-cyan-100" aria-label="Fermer la fenêtre">
@@ -112,7 +112,7 @@
                     @csrf
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="grid gap-1.5 text-sm font-semibold text-slate-700">
-                            Client professionnel
+                            Client (entreprise ou professionnel)
                             <select name="customer_id" required class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-4 focus:ring-cyan-100">
                                 <option value="">Choisir un client</option>
                                 @foreach ($customers as $customer)
@@ -218,16 +218,16 @@
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 p-5 sm:p-6">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Registre commercial</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Devis et factures</p>
                     <h2 class="mt-1 text-xl font-bold text-slate-950">Suivi des documents</h2>
                     <p class="mt-1 text-sm text-slate-500">{{ number_format($documents->total(), 0, ',', ' ') }} document(s)</p>
                 </div>
             </div>
 
-            <form method="GET" action="{{ route('billing.index') }}" class="grid gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,1fr)_12rem_12rem_auto_auto] lg:items-end sm:p-5">
+            <form method="GET" action="{{ route('billing.index') }}" data-live-search class="grid gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,1fr)_12rem_12rem_auto_auto] lg:items-end sm:p-5">
                 <label class="grid gap-1.5 text-xs font-semibold text-slate-600">
                     Rechercher un document ou un client
-                    <input type="search" name="search" value="{{ $filters['search'] }}" placeholder="Numéro, entreprise ou identifiant fiscal" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
+                    <input type="search" name="search" data-live-search-input value="{{ $filters['search'] }}" placeholder="Numéro, entreprise ou identifiant fiscal" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
                 </label>
                 <label class="grid gap-1.5 text-xs font-semibold text-slate-600">
                     Type

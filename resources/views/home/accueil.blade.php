@@ -3,20 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Modules - HubMarchand</title>
+    <title>Outils de gestion - HubMarchand</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased" data-system-brand data-brand-primary="{{ $systemSettings->primary_color }}" data-brand-secondary="{{ $systemSettings->secondary_color }}" data-brand-accent="{{ $systemSettings->accent_color }}">
     @php
         $modules = [
-            ['name' => 'Gestion des Stocks', 'description' => 'Suivez les niveaux de stock, les mouvements et les approvisionnements.', 'icon' => 'stock', 'route' => 'inventory.index'],
-            ['name' => 'Interface de Caisse POS', 'description' => 'Enregistrez vos ventes et gérez les paiements en boutique.', 'icon' => 'pos', 'route' => 'pos.index'],
-            ['name' => 'Analytique & Rapports Financiers', 'description' => 'Consultez les performances et les rapports de votre activité.', 'icon' => 'analytics', 'route' => 'analytics.index'],
-            ['name' => 'E-commerce & Boutique en Ligne', 'description' => 'Gérez votre boutique en ligne et les commandes web.', 'icon' => 'shop', 'route' => 'ecommerce.index'],
-            ['name' => 'Fidélisation Client CRM', 'description' => 'Retrouvez vos clients, leurs achats et leur historique.', 'icon' => 'crm', 'route' => 'customers.index'],
-            ['name' => 'Gestion des Livraisons', 'description' => 'Organisez les livraisons et suivez les versements.', 'icon' => 'delivery', 'route' => 'delivery.index'],
-            ['name' => 'Facturation B2B', 'description' => 'Créez vos factures et suivez les règlements professionnels.', 'icon' => 'invoice', 'route' => 'billing.index'],
-            ['name' => 'Assistant IA Marchand Copilot', 'description' => 'Obtenez de l’aide pour vos contenus et tâches commerciales.', 'icon' => 'copilot', 'route' => 'copilot.index'],
+            ['name' => 'Gestion du stock', 'description' => 'Suivez les quantités disponibles et les produits à recommander.', 'icon' => 'stock', 'route' => 'inventory.index'],
+            ['name' => 'Caisse', 'description' => 'Enregistrez vos ventes et les paiements reçus en boutique.', 'icon' => 'pos', 'route' => 'pos.index'],
+            ['name' => 'Ventes et résultats', 'description' => 'Consultez vos ventes, vos dépenses et les produits à réapprovisionner.', 'icon' => 'analytics', 'route' => 'analytics.index'],
+            ['name' => 'Boutique en ligne', 'description' => 'Choisissez les produits à vendre en ligne et suivez les commandes.', 'icon' => 'shop', 'route' => 'ecommerce.index'],
+            ['name' => 'Clients et fidélité', 'description' => 'Retrouvez les coordonnées, les achats et les paiements de vos clients.', 'icon' => 'crm', 'route' => 'customers.index'],
+            ['name' => 'Livraisons', 'description' => 'Préparez les commandes, choisissez un livreur et suivez les versements.', 'icon' => 'delivery', 'route' => 'delivery.index'],
+            ['name' => 'Devis et factures', 'description' => 'Créez des devis et factures, puis suivez les paiements de vos clients professionnels.', 'icon' => 'invoice', 'route' => 'billing.index'],
+            ['name' => 'Assistant du commerçant', 'description' => 'Rédigez des textes pour vos produits et repérez les actions utiles à votre activité.', 'icon' => 'copilot', 'route' => 'copilot.index'],
             ['name' => 'Paramètres', 'description' => 'Configurez votre boutique et gérez votre équipe.', 'icon' => 'settings', 'route' => 'settings'],
         ];
     @endphp
@@ -26,7 +26,7 @@
     <main class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <header class="mb-8">
             <p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">{{ $store->name }}</p>
-            <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vos modules</h1>
+            <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vos outils de gestion</h1>
             <p class="mt-2 text-base text-slate-600">Tous vos outils de gestion, réunis au même endroit.</p>
         </header>
 
@@ -34,7 +34,7 @@
             <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('error') }}</div>
         @endif
 
-        <section aria-label="Modules disponibles" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <section aria-label="Outils disponibles" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($modules as $module)
                 @php($isLocked = $isModuleLocked($module))
                 <article @class([
@@ -103,7 +103,7 @@
                         <p class="mt-5 text-sm font-semibold text-slate-500">Non disponible avec votre accès actuel</p>
                     @else
                         <a href="{{ route($module['route']) }}" class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-cyan-700 transition group-hover:text-cyan-800">
-                            Ouvrir le module
+                            Ouvrir
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
                         </a>
                     @endif

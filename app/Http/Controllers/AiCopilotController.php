@@ -63,13 +63,14 @@ class AiCopilotController extends Controller
         $store = $request->user()->currentStore();
         $validated = $request->validate(['question' => ['required', 'string', 'max:500']]);
         $question = mb_strtolower($validated['question']);
-        $answer = str_contains($question, 'horaire')
-            ? 'Notre boutique est ouverte selon les horaires configurés par le marchand. Contactez-nous pour confirmer la disponibilité.'
-            : (str_contains($question, 'livraison')
-                ? 'Nous livrons dans les zones configurées par la boutique. Le tarif est calculé selon la zone et le poids de la commande.'
-                : 'Je peux vous renseigner sur la disponibilité, le prix et la livraison. Précisez le nom du produit recherché.');
+        $answer = null;
+        $escalated = false;
 
-        if (str_contains($question, 'stock') || str_contains($question, 'disponib')) {
+        if (str_contains($question, 'horaire')) {
+            $answer = 'Notre boutique est ouverte selon les horaires configurés par le marchand. Contactez-nous pour confirmer la disponibilité.';
+        } elseif (str_contains($question, 'livraison')) {
+            $answer = 'Nous livrons dans les zones configurées par la boutique. Le tarif est calculé selon la zone et le poids de la commande.';
+        } elseif (str_contains($question, 'stock') || str_contains($question, 'disponib')) {
             $matches = $store->products()
                 ->with('components')
                 ->where('is_active', true)
@@ -81,9 +82,25 @@ class AiCopilotController extends Controller
             $answer = $matches->isEmpty()
                 ? 'Aucun produit n’est actuellement disponible.'
                 : 'Produits disponibles : '.$matches->implode(', ').'.';
+        } else {
+            $store->messages()->create([
+                'sender_id' => $request->user()->id,
+                'body' => $validated['question'],
+                'message_type' => 'user',
+            ]);
+            $answer = 'Je n’ai pas encore la réponse à cette question. Je l’ai transmise à l’équipe HubMarchand, qui vous répondra dès qu’un administrateur sera disponible. Vous pourrez consulter sa réponse dans la messagerie.';
+            $escalated = true;
         }
 
-        return back()->with('faq_response', $answer);
+        $response = back()
+            ->with('faq_question', $validated['question'])
+            ->with('faq_response', $answer);
+
+        if ($escalated) {
+            $response->with('chat_open', true);
+        }
+
+        return $response;
     }
 
     public function abandonedMessage(Request $request, SalesOrder $salesOrder): RedirectResponse
