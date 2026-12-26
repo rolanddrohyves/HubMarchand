@@ -11,7 +11,6 @@
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div><a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700">Retour à l’accueil</a><h1 class="mt-2 text-3xl font-bold">Clients</h1><p class="mt-1 text-slate-600">Coordonnées, achats et paiements en attente de vos clients.</p><div class="mt-4">@include('partials.export-actions', ['resource' => 'customers'])</div></div>
-        <a href="{{ route('logout') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">Déconnexion</a>
     </div>
     @if (session('status'))<div class="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif

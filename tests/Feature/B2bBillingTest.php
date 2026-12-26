@@ -26,15 +26,55 @@ test('professional customer can receive a quote and convert it to invoice', func
         ->and($quote->total_amount)->toBe(21240)
         ->and($quote->number)->toStartWith('DEV-');
 
-    $this->actingAs($user)->post("/facturation-b2b/{$quote->id}/convertir")->assertRedirect();
+    $this->actingAs($user)->put(route('billing.status', $quote), ['status' => 'sent'])->assertRedirect();
+    $this->actingAs($user)->put(route('billing.status', $quote), ['status' => 'accepted'])->assertRedirect();
+    $this->actingAs($user)->post(route('billing.convert', $quote))->assertRedirect();
     $this->assertDatabaseHas('b2b_documents', [
         'source_document_id' => $quote->id,
         'type' => 'invoice',
-        'status' => 'sent',
+        'status' => 'draft',
         'tax_base_amount' => 18000,
         'tax_amount' => 3240,
         'total_amount' => 21240,
     ]);
+    expect($quote->fresh()->status)->toBe('converted');
+
+    $this->actingAs($user)
+        ->post(route('billing.convert', $quote))
+        ->assertSessionHasErrors('document');
+
+    $this->assertDatabaseCount('b2b_documents', 2);
+});
+
+test('a draft quote cannot be converted before it is accepted', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $quote = B2bDocument::factory()->forStore($store)->create([
+        'type' => 'quote',
+        'status' => 'draft',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('billing.convert', $quote))
+        ->assertSessionHasErrors('document');
+
+    expect($quote->fresh()->status)->toBe('draft');
+    $this->assertDatabaseCount('b2b_documents', 1);
+});
+
+test('a quote must be transmitted before it can be marked accepted', function () {
+    $user = User::factory()->create();
+    $store = Store::factory()->create(['user_id' => $user->id]);
+    $quote = B2bDocument::factory()->forStore($store)->create([
+        'type' => 'quote',
+        'status' => 'draft',
+    ]);
+
+    $this->actingAs($user)
+        ->put(route('billing.status', $quote), ['status' => 'accepted'])
+        ->assertSessionHasErrors('status');
+
+    expect($quote->fresh()->status)->toBe('draft');
 });
 
 test('billing dashboard summarizes invoices and filters documents by search, type and status', function () {
@@ -61,6 +101,12 @@ test('billing dashboard summarizes invoices and filters documents by search, typ
         'status' => 'draft',
     ]);
     B2bDocument::factory()->forStore($store)->create([
+        'customer_id' => $customer->id,
+        'number' => 'DEV-BAOBAB-002',
+        'type' => 'quote',
+        'status' => 'sent',
+    ]);
+    B2bDocument::factory()->forStore($store)->create([
         'number' => 'FAC-BAOBAB-002',
         'type' => 'invoice',
         'status' => 'paid',
@@ -71,13 +117,16 @@ test('billing dashboard summarizes invoices and filters documents by search, typ
     $this->actingAs($user)
         ->get(route('billing.index'))
         ->assertOk()
-        ->assertSee('Factures à encaisser')
+        ->assertSee('Factures à régler')
         ->assertSee('25 000 F CFA')
         ->assertSee('20 000 F CFA')
-        ->assertSee('Devis actifs')
-        ->assertSee('Paiements en retard')
+        ->assertSee('Devis en cours')
+        ->assertSee('Échéances dépassées')
         ->assertSee('FAC-BAOBAB-001')
         ->assertSee('DEV-BAOBAB-001')
+        ->assertSee('DEV-BAOBAB-002')
+        ->assertSee('Marquer transmis')
+        ->assertSee('Marquer accepté')
         ->assertSee('<dialog id="document-modal"', false)
         ->assertSee('data-live-search', false)
         ->assertSee('data-live-search-input', false)

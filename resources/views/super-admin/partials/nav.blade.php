@@ -8,6 +8,7 @@
     ];
 
     if ($isSuperAdmin) {
+        $navigationItems[] = ['route' => 'super-admin.activity', 'pattern' => 'super-admin.activity*', 'label' => 'Activité des boutiques', 'icon' => 'logs'];
         $navigationItems[] = ['route' => 'super-admin.product-deletion-requests', 'pattern' => 'super-admin.product-deletion-requests*', 'label' => 'Demandes de suppression', 'icon' => 'requests'];
         $navigationItems[] = ['route' => 'notifications.index', 'pattern' => 'notifications.*', 'label' => 'Notifications', 'icon' => 'notifications'];
         $navigationItems[] = ['route' => 'super-admin.subscriptions', 'pattern' => 'super-admin.subscriptions*', 'label' => 'Abonnements', 'icon' => 'subscriptions'];
@@ -30,7 +31,7 @@
         </span>
     </a>
 
-    <nav class="flex-1 overflow-y-auto px-3 py-6" aria-label="Administration">
+    <nav class="flex-1 overflow-y-auto px-3 py-5" aria-label="Administration">
         <p class="px-3 pb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Espace de gestion</p>
         <div class="grid gap-1">
             @foreach ($navigationItems as $item)
@@ -84,20 +85,28 @@
             @endforeach
         </div>
     </nav>
-    <div class="border-t border-white/10 p-4">
-        <div class="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 text-sm font-bold text-cyan-200">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-            <span class="min-w-0">
-                <span class="block truncate text-sm font-semibold text-white">{{ auth()->user()->name }}</span>
-                <span class="block truncate text-xs text-slate-400">{{ $isSuperAdmin ? 'Super administrateur' : 'Administrateur délégué' }}</span>
-            </span>
-        </div>
-        <a href="{{ route('logout') }}" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-400/10 hover:text-rose-200">
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
-            Déconnexion
+    <div class="border-t border-white/10 p-3">
+        <a href="{{ route('logout') }}" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white" aria-label="Déconnexion">
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+            <span>Déconnexion</span>
         </a>
     </div>
 </aside>
+
+<header class="super-admin-main sticky top-0 z-30 mx-auto hidden min-h-16 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6 lg:flex lg:px-8">
+    <div class="flex items-center gap-2 text-sm">
+        <span class="font-semibold text-slate-900">Console Super Admin</span>
+        <span class="hidden text-slate-300 sm:inline" aria-hidden="true">/</span>
+        <span class="hidden text-slate-500 sm:inline">{{ $systemSettings->name }}</span>
+    </div>
+    <div class="flex items-center gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-sm font-bold text-cyan-800 ring-2 ring-white">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+        <span class="min-w-0">
+            <span class="block max-w-48 truncate text-sm font-semibold text-slate-900">{{ auth()->user()->name }}</span>
+            <span class="block text-xs text-slate-500">{{ $isSuperAdmin ? 'Super administrateur' : 'Administrateur délégué' }}</span>
+        </span>
+    </div>
+</header>
 
 <nav class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950 text-white lg:hidden" aria-label="Administration mobile">
     <div class="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
@@ -131,7 +140,9 @@
                             @endif
                         </a>
                     @endforeach
-                    <a href="{{ route('logout') }}" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/10">Déconnexion</a>
+                    <a href="{{ route('logout') }}" class="flex h-10 items-center justify-center rounded-xl text-rose-300 hover:bg-rose-400/10" aria-label="Déconnexion" title="Déconnexion">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                    </a>
                 </div>
             </div>
         </details>

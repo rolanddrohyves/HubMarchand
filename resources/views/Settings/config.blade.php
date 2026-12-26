@@ -9,7 +9,7 @@
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
 @include('partials.module-navbar')
     <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-        <div class="mb-8 flex items-center justify-between gap-4">
+        <div class="mb-8">
             <div>
                 <a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700 hover:text-cyan-600">
                     Retour à l’accueil
@@ -17,10 +17,6 @@
                 <h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-900">Paramètres de la boutique</h1>
                 <p class="mt-2 text-slate-600">Configurez les informations principales de votre boutique.</p>
             </div>
-
-            <a href="{{ route('logout') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
-                Déconnexion
-            </a>
         </div>
 
         @if (session('status'))

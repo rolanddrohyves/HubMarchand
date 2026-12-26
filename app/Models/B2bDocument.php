@@ -35,6 +35,11 @@ class B2bDocument extends Model
         return $this->belongsTo(self::class, 'source_document_id');
     }
 
+    public function derivedDocuments(): HasMany
+    {
+        return $this->hasMany(self::class, 'source_document_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(B2bDocumentItem::class);

@@ -13,18 +13,22 @@ use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\EcommerceController;
 use App\Http\Controllers\EcommerceCustomerController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MerchantMessageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SalesReturnController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StoreActionRequestController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SuperAdminActivityController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\SuperAdminMessageController;
 use App\Http\Controllers\SuperAdminProductDeletionRequestController;
 use App\Http\Controllers\SuperAdminSubscriptionController;
+use App\Http\Middleware\TrackStoreActivity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -60,7 +64,9 @@ Route::get('/health', function () {
     }
 })->name('health');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', TrackStoreActivity::class])->group(function () {
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+
     Route::middleware('store-owner')->group(function () {
         Route::get('/abonnement', [SubscriptionController::class, 'index'])->name('subscription.index');
         Route::post('/abonnement/demandes', [SubscriptionController::class, 'store'])->name('subscription.requests.store');
@@ -70,6 +76,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('super-admin')->prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/', [SuperAdminController::class, 'index'])->name('index');
+        Route::get('/activite-boutiques', [SuperAdminActivityController::class, 'index'])->name('activity');
+        Route::get('/activite-boutiques/{store}/rapport.pdf', [SuperAdminActivityController::class, 'download'])->name('activity.pdf');
         Route::get('/marchands', [SuperAdminController::class, 'merchants'])->name('merchants');
         Route::post('/marchands', [SuperAdminController::class, 'storeMerchant'])->name('merchants.store');
         Route::get('/marchands/{store}', [SuperAdminController::class, 'showMerchant'])->name('merchants.show');
@@ -104,6 +112,7 @@ Route::middleware('auth')->group(function () {
         ->name('exports.download');
     Route::middleware('merchant-subscription')->group(function () {
         Route::get('/accueil', [AccueilController::class, 'index'])->name('accueil');
+        Route::get('/recherche', [GlobalSearchController::class, 'index'])->name('search.index');
         Route::middleware('module:analytics')->group(function () {
             Route::get('/analytique', [AnalyticsController::class, 'index'])->name('analytics.index');
             Route::get('/comptabilite', [AccountingController::class, 'index'])->name('accounting.index');

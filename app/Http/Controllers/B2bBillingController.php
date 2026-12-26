@@ -21,11 +21,11 @@ class B2bBillingController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', Rule::in(['quote', 'proforma', 'invoice', 'credit_note'])],
-            'status' => ['nullable', Rule::in(['draft', 'sent', 'partially_paid', 'paid', 'cancelled'])],
+            'status' => ['nullable', Rule::in(['draft', 'sent', 'accepted', 'converted', 'partially_paid', 'paid', 'cancelled'])],
         ]);
         $search = trim($filters['search'] ?? '');
         $filters['search'] = $search;
-        $documentsQuery = $store->b2bDocuments()->with('customer');
+        $documentsQuery = $store->b2bDocuments()->with(['customer', 'derivedDocuments']);
 
         if ($search !== '') {
             $documentsQuery->where(function (Builder $query) use ($search): void {
@@ -55,7 +55,7 @@ class B2bBillingController extends Controller
             ->first();
         $activeQuotesCount = $store->b2bDocuments()
             ->where('type', 'quote')
-            ->whereIn('status', ['draft', 'sent'])
+            ->whereIn('status', ['draft', 'sent', 'accepted'])
             ->count();
         $today = now($store->timezone ?: config('app.timezone'))->toDateString();
         $overdueQuery = $store->b2bDocuments()
@@ -83,6 +83,7 @@ class B2bBillingController extends Controller
             'openInvoiceStats',
             'activeQuotesCount',
             'overdueStats',
+            'today',
         ));
     }
 
@@ -155,22 +156,36 @@ class B2bBillingController extends Controller
 
     public function convert(Request $request, B2bDocument $document): RedirectResponse
     {
-        abort_unless($document->store_id === $request->user()->currentStore()->id, 404);
-        abort_unless($document->type === 'quote' && in_array($document->status, ['draft', 'sent'], true), 422);
         $store = $request->user()->currentStore();
+        abort_unless($document->store_id === $store->id, 404);
+
         DB::transaction(function () use ($document, $store): void {
             $store = $store->newQuery()->whereKey($store->id)->lockForUpdate()->firstOrFail();
+            $quote = $store->b2bDocuments()->lockForUpdate()->findOrFail($document->id);
+
+            if ($quote->type !== 'quote' || $quote->status !== 'accepted') {
+                throw ValidationException::withMessages([
+                    'document' => 'Seul un devis accepté peut être transformé en facture.',
+                ]);
+            }
+
+            if ($quote->derivedDocuments()->where('type', 'invoice')->exists()) {
+                throw ValidationException::withMessages([
+                    'document' => 'Ce devis a déjà donné lieu à une facture.',
+                ]);
+            }
+
             $number = $this->nextFiscalNumber($store, 'invoice');
-            $invoice = $document->replicate();
-            $invoice->source_document_id = $document->id;
+            $invoice = $quote->replicate();
+            $invoice->source_document_id = $quote->id;
             $invoice->number = $number['number'];
             $invoice->type = 'invoice';
-            $invoice->status = 'sent';
+            $invoice->status = 'draft';
             $invoice->issued_at = today();
             $invoice->fiscal_year = $number['year'];
             $invoice->fiscal_sequence = $number['sequence'];
             $invoice->save();
-            foreach ($document->items as $item) {
+            foreach ($quote->items as $item) {
                 $invoice->items()->create($item->only([
                     'product_id',
                     'description',
@@ -181,41 +196,57 @@ class B2bBillingController extends Controller
                     'tax_amount',
                 ]));
             }
+
+            $quote->update(['status' => 'converted']);
         });
 
-        return back()->with('status', 'Devis converti en facture.');
+        return back()->with('status', 'Facture brouillon créée à partir du devis. Vérifiez-la avant de la transmettre au client.');
     }
 
     public function show(Request $request, B2bDocument $document): View
     {
         abort_unless($document->store_id === $request->user()->currentStore()->id, 404);
-        $document->load(['customer', 'store', 'items.product', 'payments.recorder']);
+        $document->load(['customer', 'store', 'items.product', 'payments.recorder', 'sourceDocument', 'derivedDocuments']);
         $store = $request->user()->currentStore();
         $paymentMethods = $store->payment_methods ?: ['cash', 'mobile_money', 'card'];
+        $currencyLabel = $store->currency === 'XOF' ? 'F CFA' : $store->currency;
         $today = now($store->timezone ?: config('app.timezone'))->toDateString();
 
-        return view('billing.show', compact('document', 'paymentMethods', 'today'));
+        return view('billing.show', compact('document', 'paymentMethods', 'currencyLabel', 'today'));
     }
 
     public function updateStatus(Request $request, B2bDocument $document): RedirectResponse
     {
-        abort_unless($document->store_id === $request->user()->currentStore()->id, 404);
-        $validated = $request->validate(['status' => ['required', Rule::in(['sent', 'cancelled'])]]);
-        DB::transaction(function () use ($request, $document, $validated): void {
+        $store = $request->user()->currentStore();
+        abort_unless($document->store_id === $store->id, 404);
+        $allowedStatuses = $document->type === 'quote'
+            ? ['sent', 'accepted', 'cancelled']
+            : ['sent', 'cancelled'];
+        $validated = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
+
+        DB::transaction(function () use ($store, $document, $validated): void {
             $lockedDocument = B2bDocument::query()
-                ->where('store_id', $request->user()->currentStore()->id)
+                ->where('store_id', $store->id)
                 ->lockForUpdate()
                 ->findOrFail($document->id);
 
             if ($lockedDocument->paid_amount > 0 || $lockedDocument->status === 'paid') {
                 throw ValidationException::withMessages([
-                    'status' => 'Le statut d’une facture réglée ou partiellement réglée ne peut pas être modifié ici.',
+                    'status' => 'Le statut d’un document ayant reçu un paiement ne peut pas être modifié ici.',
                 ]);
             }
 
-            if ($lockedDocument->status === 'cancelled' && $validated['status'] !== 'cancelled') {
+            $allowedTransitions = match (true) {
+                $lockedDocument->status === 'draft' => ['sent', 'cancelled'],
+                $lockedDocument->status === 'sent' && $lockedDocument->type === 'quote' => ['accepted', 'cancelled'],
+                $lockedDocument->status === 'sent' => [],
+                $lockedDocument->status === 'accepted' && $lockedDocument->type === 'quote' => ['cancelled'],
+                default => [],
+            };
+
+            if (! in_array($validated['status'], $allowedTransitions, true)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Un document annulé ne peut pas être réactivé.',
+                    'status' => 'Cette transition de statut n’est pas autorisée pour ce document.',
                 ]);
             }
 

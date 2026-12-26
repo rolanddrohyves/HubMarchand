@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'store_id', 'role', 'is_super_admin', 'is_platform_admin', 'two_factor_enabled'])]
+#[Fillable(['name', 'email', 'password', 'store_id', 'role', 'is_super_admin', 'is_platform_admin', 'two_factor_enabled', 'profile_photo_path'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

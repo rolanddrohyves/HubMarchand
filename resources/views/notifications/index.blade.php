@@ -7,7 +7,10 @@
     @else
         @include('partials.module-navbar')
     @endif
-    <main class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main @class([
+        'mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8',
+        'super-admin-main' => auth()->user()->isPlatformAdmin(),
+    ])>
         <header><p class="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">Centre de notifications</p><h1 class="mt-2 text-3xl font-bold">Vos notifications</h1></header>
         @if (session('status'))<div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('status') }}</div>@endif
         <section class="space-y-3">

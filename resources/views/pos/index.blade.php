@@ -13,7 +13,7 @@
         <div>
             <a href="{{ route('accueil') }}" class="text-sm font-medium text-cyan-700 hover:text-cyan-800">Retour à l’accueil</a>
             <h1 class="mt-2 text-3xl font-bold tracking-tight">Caisse</h1>
-            <p class="mt-1 text-slate-600">{{ $store->name }} · choisissez les articles, ajustez les prix et encaissez les ventes.</p>
+            <p class="mt-1 text-slate-600">{{ $store->name }} · sélectionnez une vente ou un troc, puis suivez clairement le solde à régler.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @include('partials.export-actions', ['resource' => 'orders'])
@@ -36,11 +36,11 @@
             <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Produits disponibles</p>
-                        <h2 class="mt-1 text-xl font-bold text-slate-950">Ajouter des articles</h2>
+                        <p id="catalogue-eyebrow" class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Produits disponibles</p>
+                        <h2 id="catalogue-title" class="mt-1 text-xl font-bold text-slate-950">Ajouter des articles</h2>
                         <p class="mt-1 text-sm text-slate-500">Touchez un produit pour l’ajouter au panier.</p>
                     </div>
-                    <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ $products->count() }} produit(s)</span>
+                    <span id="catalogue-count" class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{{ $products->where('is_trade_item', false)->count() }} article(s)</span>
                 </div>
 
                 <label class="relative mt-5 block">
@@ -84,20 +84,26 @@
             <section class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
                 <div class="flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Vente en cours</p>
+                        <p id="transaction-cart-label" class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Vente en cours</p>
                         <h2 class="mt-1 text-xl font-bold text-slate-950">Panier <span id="cart-count" class="text-sm font-medium text-slate-500">(0)</span></h2>
                     </div>
                     <button type="button" id="add-empty-line" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Ajouter un produit manuellement</button>
                 </div>
 
                 <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Type de commande
-                        <select name="transaction_type" id="transaction-type" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
-                            <option value="sale" @selected(old('transaction_type', 'sale') === 'sale')>Vente simple</option>
-                            <option value="trade" @selected(old('transaction_type') === 'trade')>Troc (échange)</option>
-                        </select>
-                    </label>
-                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Où la vente a-t-elle eu lieu ?
+                    <fieldset class="grid gap-1.5 text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">
+                        <legend class="mb-1">Type de transaction</legend>
+                        <input type="hidden" name="transaction_type" id="transaction-type" value="{{ old('transaction_type', 'sale') }}">
+                        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Type de transaction">
+                            <button type="button" data-transaction-type="sale" aria-pressed="{{ old('transaction_type', 'sale') === 'sale' ? 'true' : 'false' }}" class="transaction-type-button rounded-xl border px-3 py-3 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-cyan-100">
+                                Vente simple <span class="ml-1 text-xs font-medium opacity-80">({{ $products->where('is_trade_item', false)->count() }})</span>
+                            </button>
+                            <button type="button" data-transaction-type="trade" aria-pressed="{{ old('transaction_type') === 'trade' ? 'true' : 'false' }}" class="transaction-type-button rounded-xl border px-3 py-3 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-amber-100">
+                                Troc <span class="ml-1 text-xs font-medium opacity-80">({{ $products->where('is_trade_item', true)->count() }})</span>
+                            </button>
+                        </div>
+                    </fieldset>
+                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Canal de la vente ou du troc
                         <select name="source" id="order-source" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
                             <option value="pos" @selected(old('source', 'pos') === 'pos')>Vente en magasin</option>
                             <option value="ecommerce" @selected(old('source') === 'ecommerce')>Commande en ligne</option>
@@ -116,7 +122,7 @@
                         <input name="customer_name" value="{{ old('customer_name') }}" placeholder="Client de passage" class="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal">
                     </label>
                     <fieldset id="trade-in-fields" @if (old('transaction_type') !== 'trade') hidden @endif class="grid gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:col-span-2 xl:col-span-1">
-                        <legend class="px-1 text-xs font-bold text-amber-900">Article apporté par le client</legend>
+                        <legend class="px-1 text-xs font-bold text-amber-900">Article apporté par le client · paiement en nature</legend>
                         <label class="grid gap-1.5 text-xs font-semibold text-amber-950">Nom de l’article reçu
                             <input name="trade_in_name" id="trade-in-name" value="{{ old('trade_in_name') }}" maxlength="255" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
                         </label>
@@ -130,7 +136,7 @@
                             <input name="trade_in_image" id="trade-in-image" type="file" accept=".jpg,.jpeg,.png,.webp" @disabled(old('transaction_type') !== 'trade') class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-normal file:mr-2 file:rounded-md file:border-0 file:bg-amber-100 file:px-2 file:py-1 file:text-xs file:font-semibold">
                         </label>
                         <p id="trade-in-error" class="hidden text-xs font-semibold text-red-700" role="alert">La valeur estimée ne peut pas dépasser le montant des articles.</p>
-                        <p class="text-xs text-amber-900">L’article reçu sera ajouté au stock comme article de troc. Seule la différence reste à payer.</p>
+                        <p class="text-xs text-amber-900">La valeur estimée de l’article reçu est imputée au paiement et l’article entre en stock. Seul le solde est à régler avec le mode de paiement choisi ci-dessous.</p>
                     </fieldset>
                 </div>
 
@@ -141,9 +147,13 @@
                 <div id="cart" class="mt-3 grid gap-3">
                     <p id="empty-cart" class="rounded-xl border border-dashed border-slate-300 px-4 py-7 text-center text-sm text-slate-500">Le panier est vide. Sélectionnez un produit pour commencer.</p>
                 </div>
+                <p id="cart-type-warning" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                    Le panier contient un article d’un autre type de transaction.
+                    <button type="button" id="remove-incompatible-lines" class="ml-1 font-semibold underline underline-offset-2">Retirer les articles incompatibles</button>
+                </p>
 
                 <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600">Mode de paiement
+                    <label class="grid gap-1.5 text-xs font-semibold text-slate-600"><span id="payment-method-label">{{ old('transaction_type') === 'trade' ? 'Mode de règlement du solde' : 'Mode de paiement' }}</span>
                         <select name="payment_method" id="payment-method" class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900">
                             @foreach (['cash' => 'Espèces', 'mobile_money' => 'Mobile Money', 'card' => 'Carte bancaire'] as $method => $label)
                                 @if (in_array($method, $store->payment_methods ?: ['cash', 'mobile_money', 'card'], true))
@@ -260,6 +270,7 @@
     const lineTemplate = document.getElementById('line-template');
     const productSearch = document.getElementById('product-search');
     const productCards = [...document.querySelectorAll('[data-product-card]')];
+    const transactionTypeButtons = [...document.querySelectorAll('[data-transaction-type]')];
     const emptyCart = document.getElementById('empty-cart');
     const transactionType = document.getElementById('transaction-type');
     const tradeInFields = document.getElementById('trade-in-fields');
@@ -329,6 +340,8 @@
         document.getElementById('trade-in-error').classList.toggle('hidden', !hasInvalidTradeValue);
         document.getElementById('submit-sale').textContent = isTradeOrder() ? 'Valider le troc' : 'Encaisser la vente';
         document.getElementById('submit-sale').disabled = lines.length === 0 || hasIncompatibleLine || hasInvalidTradeValue;
+        document.getElementById('cart-type-warning').classList.toggle('hidden', !hasIncompatibleLine);
+        document.getElementById('payment-method-label').textContent = isTradeOrder() ? 'Mode de règlement du solde' : 'Mode de paiement';
         tradeInValue.max = String(subtotal);
         document.getElementById('cart-count').textContent = `(${lines.reduce((count, line) => count + (Number(line.querySelector('.line-quantity').value) || 0), 0)})`;
         emptyCart.classList.toggle('hidden', lines.length > 0);
@@ -341,6 +354,24 @@
             card.hidden = card.dataset.tradeItem !== String(isTradeOrder()) || !card.dataset.search.includes(term);
             visibleCount += card.hidden ? 0 : 1;
         });
+        document.getElementById('catalogue-eyebrow').textContent = isTradeOrder() ? 'Articles disponibles en troc' : 'Produits disponibles';
+        document.getElementById('catalogue-title').textContent = isTradeOrder() ? 'Articles à céder' : 'Ajouter des articles';
+        document.getElementById('catalogue-count').textContent = `${visibleCount} article(s)`;
+        transactionTypeButtons.forEach((button) => {
+            const isSelected = button.dataset.transactionType === transactionType.value;
+            button.setAttribute('aria-pressed', String(isSelected));
+            button.classList.toggle('bg-cyan-700', isSelected && !isTradeOrder());
+            button.classList.toggle('border-cyan-700', isSelected && !isTradeOrder());
+            button.classList.toggle('bg-amber-600', isSelected && isTradeOrder());
+            button.classList.toggle('border-amber-600', isSelected && isTradeOrder());
+            button.classList.toggle('text-white', isSelected);
+            button.classList.toggle('border-slate-200', !isSelected);
+            button.classList.toggle('text-slate-700', !isSelected);
+            button.classList.toggle('hover:bg-slate-50', !isSelected);
+            button.classList.toggle('hover:bg-cyan-800', isSelected && !isTradeOrder());
+            button.classList.toggle('hover:bg-amber-700', isSelected && isTradeOrder());
+        });
+        document.getElementById('transaction-cart-label').textContent = isTradeOrder() ? 'Troc en cours' : 'Vente en cours';
         document.getElementById('empty-search-results').textContent = term
             ? 'Aucun article ne correspond à cette recherche et à ce type de commande.'
             : 'Aucun article n’est disponible pour ce type de commande.';
@@ -393,7 +424,12 @@
         card.addEventListener('click', () => addLine(card.dataset.productId));
     });
     productSearch.addEventListener('input', updateCatalog);
-    transactionType.addEventListener('change', updateCatalog);
+    transactionTypeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            transactionType.value = button.dataset.transactionType;
+            updateCatalog();
+        });
+    });
     tradeInValue.addEventListener('input', updateTotals);
     document.getElementById('add-empty-line').addEventListener('click', () => addLine());
     paymentMethod.addEventListener('change', () => {
@@ -432,6 +468,15 @@
             removeButton.closest('.cart-line').remove();
             updateTotals();
         }
+    });
+    document.getElementById('remove-incompatible-lines').addEventListener('click', () => {
+        cart.querySelectorAll('.cart-line').forEach((line) => {
+            const option = line.querySelector('.product-select').selectedOptions[0];
+            if (option?.value && option.dataset.tradeItem !== String(isTradeOrder())) {
+                line.remove();
+            }
+        });
+        updateTotals();
     });
 
     if (Array.isArray(previousItems) && previousItems.length > 0) {

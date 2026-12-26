@@ -546,6 +546,17 @@ test('analytics payment report combines order collections and credit repayments'
         'paid_at' => now(),
         'ordered_at' => now(),
     ]);
+    SalesOrder::factory()->create([
+        'store_id' => $store->id,
+        'status' => 'paid',
+        'transaction_type' => 'trade',
+        'payment_method' => 'mobile_money',
+        'total_amount' => 8000,
+        'trade_in_value' => 3000,
+        'paid_amount' => 8000,
+        'paid_at' => now(),
+        'ordered_at' => now(),
+    ]);
     CreditPayment::query()->create([
         'sales_order_id' => $order->id,
         'customer_id' => $customer->id,
@@ -557,8 +568,10 @@ test('analytics payment report combines order collections and credit repayments'
     $this->actingAs($user)
         ->get(route('analytics.reports.show', ['report' => 'payments', 'period' => 'day']))
         ->assertOk()
-        ->assertSee('17 000 F CFA')
-        ->assertSee('7 000 F CFA')
+        ->assertSee('25 000 F CFA')
+        ->assertSee('12 000 F CFA')
+        ->assertSee('Valeur reçue en troc')
+        ->assertSee('3 000 F CFA')
         ->assertSee('2 000 F CFA')
         ->assertSee('5 000 F CFA')
         ->assertSee($customer->name);

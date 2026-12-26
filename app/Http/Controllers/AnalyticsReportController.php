@@ -335,7 +335,7 @@ class AnalyticsReportController extends Controller
         $salesByMethod = $store->salesOrders()
             ->where('status', 'paid')
             ->whereBetween('ordered_at', [$from->copy()->utc(), $to->copy()->utc()])
-            ->selectRaw('payment_method, COUNT(*) as sales_count, SUM(CASE WHEN total_amount - returned_amount > trade_in_value THEN total_amount - returned_amount - trade_in_value ELSE 0 END) as sales_amount, 0 as collected_amount')
+            ->selectRaw('payment_method, COUNT(*) as sales_count, SUM(total_amount - returned_amount) as sales_amount, SUM(trade_in_value) as trade_in_amount, 0 as collected_amount')
             ->groupBy('payment_method')
             ->orderByDesc('sales_amount')
             ->get();
@@ -359,6 +359,7 @@ class AnalyticsReportController extends Controller
         return [
             'paymentSummary' => [
                 'sales' => $salesByMethod->sum('sales_amount'),
+                'trade_in' => (int) $salesByMethod->sum('trade_in_amount'),
                 'collected' => $collections->sum() + $creditRepayments,
                 'credit_repayments' => (int) $creditRepayments,
                 'outstanding' => (int) $store->salesOrders()->whereIn('status', ['pending', 'paid'])

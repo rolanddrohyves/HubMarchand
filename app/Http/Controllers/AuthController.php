@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Notifications\SubscriptionExpiredNotification;
+use App\Services\StoreActivityLogger;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +20,7 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request, StoreActivityLogger $activityLogger): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -44,6 +46,7 @@ class AuthController extends Controller
 
             if (! $request->user()->isSuperAdmin() && ($store = $request->user()->currentStore())->suspendIfSubscriptionExpired()) {
                 $store->user?->notify(new SubscriptionExpiredNotification($store));
+                $activityLogger->startSession($request->user(), $request);
 
                 return redirect()->route('notifications.index')->with('status', 'Votre abonnement a expiré. Votre compte est suspendu.');
             }
@@ -58,6 +61,8 @@ class AuthController extends Controller
                 ]);
             }
 
+            $activityLogger->startSession($request->user(), $request);
+
             return redirect()->intended($request->user()->isSuperAdmin() ? route('super-admin.index') : route('accueil'));
         }
 
@@ -66,8 +71,12 @@ class AuthController extends Controller
         ]);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request, StoreActivityLogger $activityLogger): RedirectResponse
     {
+        if ($request->user() !== null) {
+            $activityLogger->endSession($request->user(), $request);
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();
